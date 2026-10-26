@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "scenarios": [
+    {
+      "id": "fresh-user-smoke",
+      "required": true,
+      "applies_to": ["player-journey", "package-verification", "distribution-verification"],
+      "purpose": "Clean install reaches the main loop and exits",
+      "seed": null,
+      "resolution": null,
+      "graphics_settings": null,
+      "hardware": null,
+      "warmup_seconds": 0,
+      "duration_seconds": null,
+      "acceptance": "Recorded on a built player per target."
+    },
+    {"id":"start-core-loop","required":true,"applies_to":["player-journey"],"purpose":"Start a new game, understand the objective, perform the core action and observe feedback"},
+    {"id":"outcome-retry","required":true,"applies_to":["player-journey"],"purpose":"Reach the ending/win or intended session outcome, exercise loss/retry and restart where applicable"},
+    {"id":"settings-exit","required":true,"applies_to":["player-journey"],"purpose":"Verify pause/focus, applicable settings and input, credits and clean exit"},
+    {"id":"standard-user-install","required":true,"applies_to":["package-verification","distribution-verification"],"purpose":"Install/extract in a separate folder and run under a normal Windows user, not administrator; include paths containing spaces and verify required runtimes"},
+    {"id":"focus-display-recovery","required":true,"applies_to":["player-journey","hardware"],"purpose":"Alt-tab, regain focus, pause/resume, switch supported fullscreen/window modes and resolutions, and confirm supported DPI/text remains usable"},
+    {"id":"hardware-player-loop","required":true,"applies_to":["hardware"],"purpose":"On each selected PC configuration, launch and play the representative game loop with its planned settings and inputs, compare with its acceptance targets, and exit cleanly"},
+    {"id":"regression-important-paths","required":true,"applies_to":["regression"],"purpose":"Replay the approved important feature/content paths and applicable previously fixed bugs on this candidate, recording which paths and bug cases were exercised; a launch-only smoke check is not regression"},
+    {"id":"accessibility-selected-experience","required":true,"applies_to":["accessibility"],"purpose":"Exercise selected input/navigation, readable text and feedback, applicable audio/color/motion options and recovery in actual gameplay; record game-specific acceptance and honest inapplicability, without adding unapproved features"},
+    {"id":"rollback-restore-recovery","required":true,"applies_to":["rollback"],"purpose":"Rehearse restoring the known-good playable artifact and verify it launches and resumes safely, preserving copied player data when saving is selected; for a first release use a prepared recovery artifact and explicitly record that no prior public release exists"},
+    {"id":"online-trust-boundaries","required":true,"when":{"online":true},"applies_to":["network-security"],"purpose":"Exercise the approved online trust/authority boundaries and invalid or unauthorized input in a safe test environment; record actual game-specific cases and results without touching unrelated production accounts or services"},
+    {"id":"online-failure-recovery","required":true,"when":{"online":true},"applies_to":["network-security"],"purpose":"Exercise applicable disconnect, timeout, reconnect and unavailable-service paths in the candidate without corrupting player state; record the selected online features actually covered"},
+    {"id":"monetization-approved-flow","required":true,"applies_to":["monetization"],"purpose":"Exercise only the selected purchase and/or advertising flows in an authorized sandbox, including entitlement or reward correctness and player-facing feedback; do not make real charges or add unapproved monetization"},
+    {"id":"monetization-failure-recovery","required":true,"applies_to":["monetization"],"purpose":"Exercise applicable cancellation, failure, repeated callbacks and restore/retry behavior without duplicate charges, entitlements or rewards; document actual applicable cases and the sandbox used"},
+    {"id":"localized-player-flow","required":true,"applies_to":["localization"],"purpose":"In each selected language, play the important start, core action, outcome/retry, settings and exit flows; verify understandable translated instructions and fallback behavior"},
+    {"id":"localized-text-layout","required":true,"applies_to":["localization"],"purpose":"In each selected language, inspect representative UI, prompts and applicable subtitles for correct glyphs/fonts, clipping, expansion, wrapping and usable layout"},
+    {"id":"user-data-save-recovery","required":true,"when":{"saves":true},"applies_to":["player-journey","save-compatibility","package-verification","distribution-verification"],"purpose":"Create progress as a normal user, exit/reopen, change settings, and exercise missing/corrupt save recovery without losing unrelated real data"},
+    {"id":"update-save-compatibility","required":true,"when":{"saves":true},"applies_to":["save-compatibility","package-verification","distribution-verification"],"purpose":"Verify the planned update/migration path on copied old saves; for a first release record that no public prior version exists and test the supported save-schema fixtures"}
+  ]
+}

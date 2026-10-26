@@ -1,0 +1,20 @@
+---
+name: game-prototype
+description: Plan, build, evaluate, and retire game prototypes, then define and verify a production-quality vertical slice. Use to answer risky questions before full production or to run prototype and vertical-slice gates.
+---
+
+# Game Prototype
+
+Use prototypes to answer bounded questions, not to accumulate an accidental production codebase.
+
+## Workflow
+
+1. Select `prototype-plan`, `prototype`, `prototype-review`, `promote-or-discard`, `vertical-slice-plan`, `vertical-slice`, or `gate-check`.
+2. Read [references/operations.md](references/operations.md).
+3. Define the hypothesis, success metric, timebox, disposable boundaries, and evidence before implementation.
+4. Keep Unity prototype code under `Assets/_Prototypes/<experiment>/` with an explicit scene and assembly boundary; keep reports under `production/prototypes/`. Do not let prototype scenes or Resources content enter a release build.
+5. Treat the vertical slice as a representative production pipeline: gameplay, art, audio, UX, saves, performance, tests, and target-device evidence.
+
+Prototype completion does not imply production readiness. A vertical-slice gate passes only when the slice demonstrates repeatable quality and a credible cost for producing the rest of the game.
+
+A later failed experiment blocks an older pass. Distinguish a broken/incomplete run from a fully observed negative hypothesis. Use an actual superseding recheck for repairs, or the installed resolve-prototype procedure for an explicitly approved pivot/discard; never rewrite a failure as a pass.

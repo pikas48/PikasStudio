@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "items": [],
+  "notes": "Each must-have feature needs concrete player-facing criteria in player_acceptance (a list of behavior descriptions) or the Acceptance criteria section of its linked stories before slice approval. Both count when present. acceptance holds receipt IDs, not behavior text. Link real stories, checks, playtests, candidate builds and gates; Codex maintains these records."
+}
+

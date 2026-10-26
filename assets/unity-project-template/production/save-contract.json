@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "enabled": false,
+  "current_version": 1,
+  "backup_policy": "",
+  "migration_policy": "",
+  "corruption_recovery": "",
+  "fixtures": []
+}
+

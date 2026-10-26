@@ -1,0 +1,10 @@
+{
+  "name": "CodexGameStudio.Tests.PlayMode",
+  "rootNamespace": "CodexGameStudio.Tests",
+  "references": ["CodexGameStudio.Runtime"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+}

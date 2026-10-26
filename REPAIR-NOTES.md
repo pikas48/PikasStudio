@@ -1,0 +1,413 @@
+# Version 0.16.0 repair report
+
+Purpose: apply the six repairs and the package-refresh guidance improvement
+from the broad 0.15.0 review. The workflow remains beginner-guided and Windows
+only, from idea to a complete shipment-ready game. Real-project testing remains
+deferred until the user decides to begin it.
+
+## Current 0.16.0 repairs
+
+1. Project-level single-mode failures now participate in the same stage failure
+   discovery as automated-tests. Readiness, publication and next-step guidance
+   stop on current-source Edit Mode or Play Mode failures even without a build
+   binding. Recheck matching remains mode-specific; both modes may cover one,
+   but the opposite mode alone cannot clear it.
+2. C# output confinement now lives inside the Editor helper too. Direct package
+   exports check destination ancestors and leaves for Windows reparse points,
+   including metadata-copy destinations. Prepare/build reports use the same
+   fresh non-overwriting report writer, and builds check their Builds output.
+   No link privileges or global settings are changed.
+3. Feature release_scope is explicit: current (the backward-compatible default)
+   or deferred. Deferred records remain tracked but do not demand release
+   completion or enter current verification definitions. Selected optional work
+   still needs acceptance and candidate completion. An approved must-have cannot
+   be deferred without its normal approved scope change; changing selected
+   features still changes the approved baseline.
+4. Selected CLI/MCP setup now requires the actual connection's absolute
+   project_path to resolve to this project. Missing, nonexistent or different
+   paths fail setup; optional batch fallback and unknown latest-version results
+   remain valid. Discovery never invents the MCP handshake.
+5. Managed tests compare verification definitions and editable named-test
+   coverage after execution. Changed/unreadable definitions or missing mappings
+   preserve failed attempts, pre-run coverage/requirements and available logs,
+   rather than losing registration. Signature verification shares the same
+   definition check. Mutable-plan repair is separate from immutable-baseline
+   integrity, so broken current definitions do not prevent saving an honest
+   failure. Actual protected-record damage still requires approved recovery.
+   Successful evidence validation remains strict.
+6. Removed ineffective per-agent sandbox_mode fields from nine analysis roles
+   and gave them explicit no-edit/no-mutation response-only instructions. The
+   operations contract explains inherited parent permissions and the difference
+   between behavioral restrictions and enforced read-only execution. No app
+   permissions or global configuration were changed.
+7. Stale/moved package discovery now gives next a package-refresh action with a
+   safe read-only export/import route. Valid state, milestones and historical
+   evidence remain intact; refreshing facts does not itself retire records,
+   reset progress, upgrade packages or certify changed ownership/source. A
+   completed workflow does not automatically restart discovery work.
+
+## 0.16.0 verification — 2026-10-26
+
+- Full suite: **148/148 passed, zero failed, zero skipped**, in two isolated
+  74-test processes. Eight new regression cases include multiple subcases for
+  the repaired families: single/both test modes and rechecks, current/deferred
+  features, project handshakes, direct C# writes and linked metadata, mid-run
+  acceptance/scenario/bug/coverage changes and missing/unreadable inputs,
+  unchanged administrative notes, signature-plan drift, and package refresh
+  without losing progress or restarting completed work.
+- All 13 skills passed the skill validator; 17 skill reference links resolved.
+  The 23 JavaScript modules, 25 JSON/asmdef files and 21 TOML files parsed, fresh
+  state validated, and template/plugin metadata agree on version 0.16.0.
+- All 18 PowerShell scripts parsed with zero errors. Nine analysis roles now
+  have explicit no-edit boundaries; none retains an ineffective sandbox_mode
+  field. This is a static/configuration check, not an agent-behavior trial.
+- Portable template/skills passed the host-specific-path/mock-fact scan.
+- An earlier three-process run encountered one timeout in mocked PowerShell ZIP
+  inspection. The isolated affected test and complete lower-concurrency rerun
+  passed; no production timeout, assertion or safety check was weakened.
+
+Only disposable mock fixtures were used. C# compilation/export tests use mock
+Unity API stubs, not an actual Editor. No real Unity import/build/player run,
+installed CLI/MCP discovery, signature/trust check, account/store operation,
+permission change or game shipment certification was performed. The user's
+actual-project rehearsal remains deferred.
+
+## Previous 0.15.0 repair report
+
+Purpose: repair all nine confirmed groups from the broader 0.14 review, keeping
+the thirteen-skill, beginner-guided Windows workflow from idea to a complete
+playable shipment-ready game. No real-project rehearsal was performed or brought
+forward; it remains the user's later choice.
+
+### 0.15.0 repairs
+
+1. Auxiliary write confinement: a lightweight shared path guard now protects
+   hook directories and final destinations as well as normal studio files,
+   including dangling links. Installer preflight checks the manifest, backup and
+   conflict locations before its first write, then checks actual destinations
+   again when writing. PowerShell root paths normalize trailing separators.
+   Linked destinations are refused; neither system link privileges nor global
+   settings are changed.
+2. Specialty evidence coverage: the starter catalog defines important regression
+   paths/fixed bugs, selected accessibility behavior, actual restore/recovery,
+   online trust and failure/reconnection, and sandbox purchase/ad success/failure.
+   Fresh collection refuses an empty applicable plan or missing concrete purpose
+   for these categories, and passing reports must cover the planned required IDs.
+   Game-appropriate custom plans remain possible through normal requirements
+   governance. First-release recovery and honest inapplicability are documented;
+   offline/free profiles do not gain online/monetization gates.
+3. Failed retries: registration preserves unsuccessful supersedes requests as
+   optional recheck_of links, leaving supersedes empty. The new failure is saved
+   without resolving the old one. References must match an actual failed check
+   on the same kind/build/source/target. Only explicit passed matching rechecks
+   resolve each still-applicable failed attempt and its failed scenarios.
+   Retirement cascades both retry and resolving dependencies. This shared repair
+   covers direct registration, the test wrappers and signature verification.
+4. Source drift: build/test wrappers collect post-run source facts and retain a
+   failed receipt, raw logs and available pre/post snapshots if game files changed
+   or the post-run source cannot be verified. An unreadable source does not cause
+   a fabricated snapshot. Commands fail and explain reimport/rebuild/retest;
+   produced files cannot be certified from that run. Normal runs remain valid.
+5. Legacy updates: absent or unusable baseline hash dictionaries no longer crash
+   Update. Existing changed files are preserved as conflicts, usable hashes are
+   retained, dry runs write nothing, and existing manifests are backed up.
+6. Foundation facts: actual ProjectVersion.txt must match saved setup and approved
+   engine identity. A selected CLI path needs an explicitly connected Editor and
+   installed Pipeline, including the existing discovery label
+   installed-not-connection-proof; package presence itself is not a connection.
+   Selected MCP requires a confirmed connection. Contradictory facts fail, while
+   batch and unknown latest-version lookup results remain honest valid choices.
+7. Post-launch support: optional project-scoped support-review now binds the
+   current publication authorization, launch approval and release identity, with
+   a real completed post-launch review period. Pre-release plans, another release
+   cycle and unbound legacy reviews cannot certify fresh live completion. Old
+   reviews remain readable history, and no waiting period or new work is invented.
+8. Recovery targeting: gate checks and lost-metadata recovery share requirement
+   target selection. A normal project-scoped support review clears its actual
+   live recovery duty; no duplicate Windows-target review is needed. Future duties
+   remain deferred until their real milestone, and live stays optional.
+9. Bounded checking: direct completion checks and compound read-only operations
+   share source/file hashes only for that operation. Twelve-feature/content/bug
+   fixtures use one source read for each trace/content/defect operation; a later
+   operation detects changed bytes. No persistent freshness shortcut is added.
+
+Updated the installed evidence/operations/beginner/rehearsal contracts and the
+foundation, quality and live references in place. The skill count and ordinary
+approval boundaries are unchanged. State/receipt schema 3 and verification
+snapshot schema 2 remain; recheck_of is an optional receipt field. No mobile,
+marketplace packaging, Git automation, global installation, actual signing,
+account action, spending or publication was added.
+
+## Current verification
+
+Verification date: 2026-10-26.
+
+- Final confirmation: all 140 mock tests passed, zero failed/skipped, in three
+  independent batches against the final implementation. Fourteen new cases
+  cover the demonstrated bugs and nearby valid/invalid paths. The formerly
+  launch-only successful regression fixture was updated to cover its now-required
+  cases; checks were not weakened. Additional focused runs cover path endings,
+  installed discovery status compatibility and unreadable post-run inputs.
+- All 13 skills passed their supplied validator, all 17 relative skill links
+  resolved, and 18 PowerShell scripts, 23 JavaScript modules, 21 TOML files and
+  25 JSON/asmdef files parsed. Untouched starter state is valid; metadata and
+  README agree on version 0.15.0. Portable template/skills contain no host-specific
+  user paths or mock-only project facts. Validation used existing cached runtime
+  dependencies, not a system-library installation.
+- All builds, observations, approvals, signature results, downloads and engine
+  invocations were SIMULATED in isolated owned temporary fixtures. Linked-output
+  tests used only other owned fixture locations and removed the links before
+  cleanup. No real Unity project, local Unity CLI/MCP discovery, real save,
+  certificate, external account, app setting or Git operation was used.
+
+Mock tests do not certify real Unity compatibility, player enjoyment, actual PC
+performance, license rights, signature trust, store approval or a shipped game.
+Use the deferred rehearsal only when the user decides to start real testing.
+
+## Previous 0.14.0 repair history (retained)
+
+### Version 0.14.0 repair report
+
+Purpose: repair the three demonstrated release-state gaps while retaining the thirteen-skill, beginner-guided Windows workflow from an idea to a complete playable shipment-ready game. Real Unity rehearsal remains the user's later choice.
+
+## Current repairs
+
+- Reached-milestone handling separates shipment-ready (ship-ready reached) from authorized launch. Future customer-delivery recovery duties remain in protected decisions without blocking the handover/publish choice or jumping forward during retirement. They become active after separately authorized begin-launch and must actually be rechecked before launch approval. Existing historical stage ordering is unchanged; no recovery duty is discarded.
+- Current publication permission must match the candidate/requirements/channels and follow both actual current release-candidate and ship-ready approval records in protected decision order. Grants are selected only in launch/live/complete. Channel and candidate round trips cannot revive an earlier grant, before or after renewed final approvals; equal timestamps do not bypass the order check. The grant format and protected state schema are unchanged, so valid existing permission after the current approvals remains valid without migration or another approval form. Identical choices and genuine same-release customer rechecks preserve the existing grant.
+- Distribution-verification pre-run snapshots additionally bind publication authorization_id/identity and the current release_approval/shipping_approval IDs, or null without current authority. Changed permission context invalidates earlier customer proof for fresh use, even when candidate/channel names return to the old values. Actual authorized verification restores it. Legacy observations remain readable history and are not retrofitted with post-run stamps. No new report/state schema or automatic external action is introduced.
+- Default and explicit complete defect checks use the last actual milestone: launch offline, live only when selected. Matching unexpired bug exceptions remain valid without an impossible complete waiver. Actual changed bug definitions, expired exceptions, target mismatch and blocker/critical severity still fail; checks do not mutate approvals or automatically reopen development.
+
+Studio, release, quality and installed guidance/contracts were updated in place, including the deferred rehearsal checklist. State/receipt schema 3 and verification snapshot schema 2 remain. Codex maintains the records and asks only about actual product/support/risk/publication decisions. No new skill groups, Git automation, mobile scope, marketplace work, real Unity execution, local CLI/MCP installation checks, actual signing, credentials or publication were introduced.
+
+## Current verification
+
+Verification date: 2026-10-26.
+
+- Final full regression coverage: 126 passed, 0 failed, 0 skipped (119 retained cases plus seven new cases), run in three independent batches against the final implementation with separate temporary fixtures. The seven new cases and three selected retained lifecycle/channel/bug-exception cases also passed separately. Coverage includes full unreadable-metadata recovery through pre-publication handover and actual deferred launch rechecks; channel/candidate round trips before and after renewed approvals; equal-clock decision ordering; changed permission-context snapshots and preserved historical proof; valid existing-format grants, unchanged choices and genuine same-release rechecks without approval churn; and offline/explicitly selected live completed bug exceptions with changed meanings, expiry and blocker/critical safeguards.
+- All 13 skills passed their supplied validator; all 17 relative skill-reference links resolved. The 18 PowerShell scripts, 22 JavaScript modules, 21 TOML files and 25 JSON/asmdef files parsed. The untouched initial state validated and metadata/README agree on version 0.14.0. No host-specific user paths or mock-only project facts were found in portable template/skills. Skill validation used the existing isolated cached environment, not a system-library installation.
+- All game builds, approvals, PC/language observations, customer downloads, save data, signatures and Editor/API checks were simulated in isolated owned temporary fixtures. No real Unity projects, local Unity integration discovery, real user saves, Git operations, app-settings changes, actual signing, credentials or external publication were used. Real-project rehearsal remains deferred.
+
+Mock results establish tested template behavior, not a completed game, actual Unity compatibility, real-player/device observations, legal rights, certificate trust or store approval.
+
+## Previous 0.13.0 repair history (retained)
+
+### Version 0.13.0 repair report
+
+Purpose: repair the three demonstrated coverage/status gaps while retaining the thirteen-skill, beginner-guided Windows workflow from an idea to a complete playable shipment-ready game. Real Unity rehearsal remains the user's later choice.
+
+## Current repairs
+
+- Hardware checks use the selected minimum/recommended Windows PC profiles in production/hardware-matrix.json. Concrete configuration/controls and acceptance are required before beta, not preset to the template author's PC. Passed hardware_results must cover every selected configuration exactly once with matching actual settings, required per-PC scenarios and hashed actual logs/captures. Recommended-only, unknown/duplicate PCs, missing cases/logs and mismatched configurations cannot certify the whole plan. One configuration may cover both roles when that is the supported plan; unavailable hardware requires an honest support/risk decision, not a purchase or invented pass. Early concept/foundation remains usable with the empty starter matrix.
+- Hardware pre-run snapshots retain normalized profiles/roles/configurations/acceptance. Meaningful changes invalidate old hardware proof until a real affected recheck; notes, owners and equivalent ordering do not. Hardware requirements stay separate from the binary build recipe, so a changed test PC alone does not demand a new binary. Beta and later independently validate the plan. Existing populated project records/catalogs remain preserved; Codex prepares the plan and reviews needed scenario updates through the normal requirements path.
+- Localization proof requires language_results for every selected language, with per-language required player-flow and text/font/layout scenarios and actual hashed logs. Unknown/duplicate/omitted languages or missing/failed cases cannot inherit another language's pass. Pre-run snapshots bind the selected language IDs; changed sets invalidate old proof while ordering alone does not. Single-language profiles still add no mandatory localization gate. Honest partial/failed reports remain possible; passed superseding checks repeat failed cases on their same PC/language.
+- Default gate-check at shipment-ready and explicit --gate shipment-ready evaluate the existing ship-ready milestone and its fresh release-candidate prerequisites. The read-only alias creates no extra approval, stage transition or publication authority. advance explicitly refuses non-milestone statuses; begin-launch still requires separate user authorization. Stale prerequisites continue to block the alias.
+
+Quality, experience, release, studio and installed guidance/contracts were updated in place, including the deferred rehearsal checklist. State/receipt schema 3 and snapshot schema 2 remain. Older evidence stays readable history, not silently upgraded to fresh coverage. Codex maintains the records and asks only about actual product/support/risk decisions. No new skill groups, Git automation, mobile scope, marketplace work, real Unity execution, local CLI/MCP installation checks, signing, credentials or publication were introduced.
+
+## Current verification
+
+Verification date: 2026-10-26.
+
+- Final full regression coverage: 119 passed, 0 failed, 0 skipped (111 retained cases plus eight new cases), run in three independent batches against the final implementation with separate temporary fixtures. Focused new cases also passed after correcting fixture setup. Cases cover complete/missing/duplicate/unknown PC and language coverage, actual-setting mismatches, required per-entry scenarios and hashed logs, failed same-group rechecks, changed definitions versus harmless notes/order, invalid/missing plans and beginner guidance, legacy historical proofs, positive multi-language/two-PC readiness, single-PC dual-role/single-language scope, and read-only shipment-ready alias behavior with stale prerequisites and refused advancement.
+- All 13 skills passed their supplied validator; all 17 relative skill-reference links resolved. The 18 PowerShell scripts, 22 JavaScript modules, 21 TOML files and 25 JSON/asmdef files parsed. The untouched initial state validated and metadata/README agree on version 0.13.0. No host-specific user paths or mock-only project facts were found in portable template/skills. Skill validation used the existing isolated cached environment, not a system-library installation.
+- All game builds, PC/language observations, approvals, save data, signatures and Editor/API checks were simulated in isolated owned temporary fixtures. No real Unity projects, local Unity integration discovery, real user saves, Git operations, app-settings changes, actual signing, credentials or external publication were used. Real-project rehearsal remains deferred.
+
+Mock results establish tested template behavior, not a completed game, actual Unity compatibility, real-player/device observations, legal rights, certificate trust or store approval.
+
+## Previous 0.12.0 repair history (retained)
+
+### Version 0.12.0 repair report
+
+Purpose: keep the thirteen-skill, beginner-guided Windows workflow reliable from an idea to a complete playable shipment-ready game. Real Unity rehearsal remains the user's later choice.
+
+## Current repairs
+
+- Approved retirement of damaged active failures, including late project-level planning reviews, reopens the nearest affected reached milestone and downstream approvals. Protected reopen decisions preserve mandatory recheck:KIND duties with target and recovery time. A real fresh current-source/candidate check must actually follow recovery; older passes and newly registered old reviews cannot clear it. Early failures preserve their later recheck without skipping forward. Combined requirements/evidence recovery retains these duties. Unreadable or hash-modified receipt metadata conservatively renews applicable workflow checks; future duties do not advance the project and offline games gain no live-service requirement. Trusted obsolete source-bound experiments do not reopen unrelated work. Original files, state backups and history remain preserved.
+- Save-related player snapshots bind the actual selected save version, backup/migration/recovery policies and declared fixture path/hash pairs for save-compatibility, rollback, full journey and package/customer-install checks. Beta and later independently validate save-contract/profile consistency, positive versions, concrete policies and safe existing declared fixtures. Changed policies/version/test data invalidate affected old results; routine owner/notes changes do not. This is verification freshness, not a new scope approval for ordinary technical bookkeeping. Legacy evidence stays historical; no real user saves are accessed by the mock suite.
+- Newly approved major-bug exceptions retain the actual accepted defect_definition in the protected decision. Fresh checks require the same summary, ordered reproduction, expected result, target and found-build identity as well as the gate/target and unexpired date. Meaningful changes need actual renewed approval or repair; administrative notes/owners/status remain harmless. Unknown/duplicate/incomplete bugs, critical/blocker bugs, expired waivers and legacy missing definitions cannot silently grant fresh acceptance.
+- Shipment-ready is normalized to the existing ship-ready milestone for default bug checks. A valid approved shipping exception agrees with ready-check and next without another approval, state mutation or an impossible shipment-ready gate.
+
+Studio, quality, foundation, release and installed guidance/contracts were updated in place. State/receipt schema 3 and verification snapshot schema 2 remain; bug waivers add one optional retained definition and recovery duties use existing protected decisions. Codex maintains the records. No new skill groups, Git automation, mobile scope, marketplace work, actual Unity execution, local CLI/MCP installation checks, signing, credentials or publication were introduced.
+
+## Current verification
+
+Completed 2026-10-22:
+
+- Final full regression coverage: 111 passed, 0 failed, 0 skipped (100 retained cases plus eleven new cases), run in three independent batches against the final implementation with separate temporary fixtures. The eleven new cases and seven selected retained cases also passed separately; the metadata-loss and early-retirement cases were repeated after the final recovery refinement. An earlier 110-case full run also passed before that refinement.
+- Recovery cases cover late failed-review retirement, actual post-recovery rechecks versus newly filed old reviews, combined requirements damage, unreadable/hash-modified metadata, obsolete experiments and early failures that must not skip milestones. Original receipts/backups/history remain available.
+- Save cases cover policy/version changes, fixture-byte changes, ordinary notes/owners, invalid/mismatched setup, missing/unsafe/duplicate fixtures, legacy historical proof, fresh affected rechecks without a scope reset, and actual-shaped simulated customer-delivery snapshots. Bug-exception cases cover retained definitions, meaningful changes, benign bookkeeping, legacy/expired/unknown/incomplete/critical cases and consistent shipment-ready guidance without another approval.
+- All 13 skills passed their supplied validator; all 17 relative skill-reference links resolved.
+- 18 PowerShell scripts, 22 JavaScript modules (including hidden hooks), 21 TOML files and 24 JSON/asmdef files parsed. The untouched initial state validated. Metadata and README agree on version 0.12.0; no host-specific user paths or mock-only project facts were found in the portable template/skills. Skill validation used the existing isolated cached environment, not a system-library installation.
+- All fixtures, player observations, save data, signature callbacks and Editor/API checks were simulated. No actual Unity execution, local CLI/MCP installation checks, real user saves, Git operations, app-settings changes, actual signing, credentials or external publication were used. Real-project rehearsal remains deferred.
+
+Mock results establish tested template behavior, not a completed game, actual Unity compatibility, real-player feedback, legal rights, certificate trust or store approval.
+
+## Previous 0.11.0 repair history (retained)
+
+### Version 0.11.0 repair report
+
+Purpose: retain the existing thirteen-skill, beginner-guided Windows workflow from an idea to a complete playable shipment-ready game. Real Unity rehearsal remains the user's later choice.
+
+## Current repairs
+
+- Every must-have feature needs concrete player-facing acceptance before slice approval or a new requirements baseline. Semantic definitions include player_acceptance and actual Acceptance criteria sections from linked story/specification Markdown, supporting the supplied bullet template and Markdown headings. Changed criteria invalidate the baseline and affected tests/observations, while routine notes, owners, completion links and equivalent story-file moves do not. Missing criteria lead to Codex-owned preparation, not another technical form for the beginner. Approved changes retain the existing explicit scope/recheck path.
+- Current and still-applicable earlier project-level failures block later gate approval, readiness and publication, including newly failed concept/technical/scope/prototype-decision reviews after those milestones passed. next names the nearest affected milestone without silently reopening it. Only explicit matching rechecks clear failures; unrelated or older passing reviews do not. Historical approvals remain readable, obsolete source-bound experiments remain historical, and honest approved negative-prototype dispositions retain their existing path.
+- Covered bug definitions are retained in the existing actual pre-run verification snapshot: id, summary, ordered reproduction steps, expected result, target and found_build_id. Unknown, duplicate, incomplete or wrong-target bug coverage fails. Meaningful changes make old verification stale even with the same bug ID; a real fresh current-candidate recheck restores verification. The automatic test runner includes covered_defect_ids before collection and treats omitted optional coverage lists as empty. Owner/notes/status/verification-link edits are not tested behavior. Legacy proofs stay historical, not silently upgraded. State/receipt schema 3 and snapshot schema 2 are retained.
+
+Existing studio, production, development and quality instructions, installed contracts, story/specification templates and deferred rehearsal guidance were updated in place. Codex maintains the records. No new skill groups, Git automation, mobile scope, marketplace packaging, actual Unity execution, local CLI/MCP installation checks, signing, credentials or publication were introduced.
+
+## Current verification
+
+Completed 2026-10-22:
+
+- Full regression coverage: 100 passed, 0 failed, 0 skipped (92 retained cases plus eight new cases), run in three independent batches against the final files with separate temporary fixtures. The eight new cases and six selected retained cases also passed separately. The retained automatic test-runner case now verifies actual pre-run bug definitions, changed-definition rejection, omitted optional coverage lists and honest failed-test registration.
+- All 13 skills passed their supplied validator; all 17 relative skill-reference links resolved.
+- 18 PowerShell scripts, 22 JavaScript modules (including hidden hooks), 21 TOML files and 24 JSON/asmdef files parsed. The untouched initial state validated.
+- Metadata and README agree on version 0.11.0. No host-specific user paths or mock-only project facts were found in the portable template/skills. The validator's missing Python library was supplied through an isolated cached environment, not a system installation.
+- All fixtures, binaries, observations, signature callbacks and Editor/API checks were simulated. No real Unity execution, local CLI/MCP installation checks, Git operations, app-settings changes, actual signing, credentials or external publication occurred. Real-project rehearsal remains deferred.
+
+Mock checks establish the tested template behavior, not a completed game, actual Unity compatibility, a human playthrough, legal rights, Windows trust or store approval.
+
+## Previous 0.10.0 repair history (retained)
+
+### Version 0.10.0 repair report
+
+Purpose: retain the existing thirteen-skill, beginner-guided Windows workflow from idea to a complete playable shipment-ready game. Real-project testing remains the user's later choice.
+
+## Current repairs
+
+- Source snapshots cover mutable project-local packages outside Assets/Packages/ProjectSettings and resolved local-tarball cache contents, as well as external packages. Verified local metadata or actual export facts resolve them; edited/added/removed contents invalidate old builds. Logical paths stay portable, already scanned roots are not duplicated, and linked ancestors/children fail safely. Package/cache files remain read-only.
+- Windows builds collect actual target-compatible/plugin inclusion facts, including native/managed libraries without a scene reference. Fresh plugin_dependencies are canonical and included in asset_dependencies. Known shipped package paths contradict non-shipping exclusions; runtime plugins under Tests receive ownership coverage. The active Editor target must match; no settings are silently changed. Old build reports remain history, not fresh certification.
+- Ordinary asset ownership proofs retain license_sha256. Fresh candidate asset-audits bind an immutable ownership snapshot as hashed input/artifact to the actual build/source, rights/coverage facts and review time. Changed/replaced proof or relevant ownership invalidates readiness even after updating a ledger hash until a real fresh audit; notes and unchanged package discovery do not cause another rights decision. Hashes identify records, not legal truth.
+- Optional Windows signing uses an explicitly approved separate release-build copy. No signer, certificate purchase or credential use is automatic. Sealing checks the exact preserved original/preparation, full layout, unchanged non-selected files, retained PE image bytes and actual read-only Windows Authenticode proof before registering a new build. Standard PE32/PE32+ EOF certificate/checksum changes and bounded zero alignment are supported; unsupported layouts fail closed. Original receipts/binaries stay valid. Selecting the signed candidate renews final approvals/checks; signature failures/rechecks and retirement of dependent signed builds preserve honest history.
+- Fresh save/update, networking, localization, monetization and rollback behavior require the actual player. Editor-only legacy reports remain readable as history, not fresh release evidence. Signing stays a separate Windows tool check with actual hashed candidate-bound signature reports and pre-run timing; it cannot replace gameplay.
+
+Existing assets/quality/release/foundation/studio instructions and installed evidence/operations/rehearsal guidance were updated in place. No new skill groups, mobile scope, Git automation, marketplace work, real Unity execution, local CLI/MCP installation checks, app-settings changes or actual signing were introduced.
+
+## Current verification
+
+Completed 2026-10-14:
+
+- Full regression suite: 92 passed, 0 failed, 0 skipped (77 retained cases plus 15 new repair cases). The 15 new cases and seven selected retained cases also passed separately.
+- All 13 skills passed validation; all 17 relative skill-reference links resolved.
+- 18 PowerShell scripts, 22 JavaScript modules (including hidden hooks), 21 TOML files and 24 JSON/asmdef files parsed. The untouched initial state validated.
+- The C# helper compiled against mock API-shape stubs; mock plugin selection exercised platform compatibility and include constraints. This is not actual Unity compilation or real importer behavior.
+- Signed-copy fixtures exercised PE32/PE32+, alignment, image/layout tampering, bound signature reports, preserved originals, renewed candidate checks, failed/rechecked signatures and cascaded retirement. No real signer or Windows certificate was used; signature-verifier callbacks and PE contents were explicitly simulated.
+- Package metadata and README agree on version 0.10.0. No current-user paths or mock-only facts were found in the portable template/skills.
+- No real Unity execution, local CLI/MCP installation checks, Git operations, app-settings changes, actual signing, credentials or external publication occurred. Real-project rehearsal remains deferred.
+
+These checks establish the tested template behavior, not a completed game, legal rights, actual Windows certificate trust or Unity compatibility. API/layout references used for implementation: [Unity plugin importers](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/PluginImporter.GetImporters.html), [plugin inclusion](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/PluginImporter.ShouldIncludeInBuild.html), [Microsoft PE format](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format) and [read-only signature verification](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.security/get-authenticodesignature).
+
+## Previous 0.9.0 repair history (retained)
+
+Purpose: keep the existing thirteen-skill, beginner-guided Windows workflow reliable from idea through a complete playable shipment-ready game. Real-project testing is deferred until the user chooses to begin it.
+
+## Previous 0.9.0 repairs
+
+- Current concept/planning/prototype failures now block older passes and next-stage approval. Real superseding rechecks clear repairs. Fully observed negative prototype hypotheses have an explicitly approved pivot/discard route with matching later review, build, logs, snapshot and times; failed observations stay failed. This never waives a missing experiment, changes game scope or advances a stage automatically.
+- Source snapshots include actual mutable external local/local-tarball package contents, using portable logical ExternalPackages paths. Changed/added/removed code or assets make old builds stale even when package.json is unchanged. Unresolved and linked external paths fail safely; package/VCS folders remain unmodified.
+- The build helper captures actual project/package asset dependencies, including Resources dependencies, while filtering folders and engine-internal resource identifiers. Ownership checks cover runtime Resources in Tests/_Prototypes and actual referenced assets even under normally excluded folders. Truly unreferenced non-runtime test data remains excluded. Legacy build records remain historical but need dependency facts before fresh certification.
+- Approved requirements recovery accepts explicitly reviewed --retire-ids for simultaneous receipt damage, in one backed-up transaction. Originals and history remain; dependent checks cascade and affected approvals reset. Unnamed damage or missing approval still blocks recovery.
+- Unchanged package rediscovery preserves prior hashed metadata/export ownership proof when actual identity, source, commit, metadata and license still match. New export paths alone no longer invalidate ownership. Changed rights, metadata or damaged proof still fail.
+- Fresh reviews reject future dates and dates before their referenced registered build. Historical records stay readable; they are not silently recertified with impossible dates.
+
+Existing skills and operations/evidence/rehearsal instructions were updated in place. No new skill groups, mobile targets, Git automation, marketplace work, real Unity execution, local CLI/MCP installation checks or app-settings changes were introduced.
+
+## Previous 0.9.0 verification
+
+Completed 2026-10-13:
+
+- Full regression suite: 77 passed, 0 failed, 0 skipped (65 retained cases plus 12 new repair cases). The 12 new cases also passed separately. Only isolated simulated projects/tools were used.
+- All 13 skills passed validation; all 17 relative skill-reference links resolved.
+- 17 PowerShell scripts, 20 JavaScript modules (including hidden hooks), 21 TOML files and 24 JSON/asmdef files parsed. The untouched initial state validated.
+- The final C# helper passed the mock API-shape compile, including asset-dependency folder filtering. This is not actual Unity compilation.
+- Package metadata and README agree on version 0.9.0. No current-user paths or mock-only facts were found in the portable template/skills.
+- No real Unity execution, local CLI/MCP installation checks, Git operations, app-settings changes or external publication occurred. Real-project rehearsal remains deferred.
+
+These results do not certify a real engine, game, licensing truth, human playthrough or store release.
+
+## Previous 0.8.0 repair history (retained)
+
+Purpose: a reusable, Windows-only Unity workflow that guides a beginner from an idea through a complete playable, shipment-ready game. Real-project testing remains deferred until the user chooses to begin it. No live Unity/CLI/MCP installation was inspected or used for these repairs.
+
+## Previous 0.8.0 repairs
+
+- Ship-ready, launch and live advancement freshly reevaluate release prerequisites and current candidate/channel approvals. A changed budget, stale requirement or later failure cannot bypass readiness through a later stage.
+- Actual loaded-package discovery exports Editor PackageInfo facts and portable metadata copies. Built-in and external local packages can receive proper ownership coverage instead of false non-shipping exclusions. Preparation imports the export; a direct live C# entry point is available. No package sources/caches or installation settings are changed.
+- Covered content path/hash pairs bind fresh verification even though they are excluded from semantic scope approval. Remapping files makes affected evidence stale without another approval for unchanged scope.
+- Explicitly approved Windows channel selection preserves concept-through-beta progress, requirements and candidate, resets final approvals and invalidates old publication authorization. No SDK, account, upload or publication is performed.
+- Identical requirements reapproval is a no-op. Earlier-stage reopening archives/suspends the old baseline until new slice approval. Missing/damaged baseline recovery requires approval, retains original state/text/history and resets affected approvals; unrelated record damage is not ignored.
+- Next-step guidance names concrete traceability, content, ownership or bug repairs and release prerequisite checks, including stale shipment-ready projects.
+- New execution evidence keeps the actual hashed pre-run requirements snapshot bound to kind/build/source/target, plus run chronology. Old observations, post-run stamps, future/inverted times and old rechecks filed after newer failures are rejected. Legacy schema-3 records remain readable as history but need fresh verification for current gates.
+
+The existing thirteen skill groups and beginner guidance were updated in place. Git remains user-managed; no mobile scope or marketplace work was added. Setup still checks current official CLI/MCP releases on the future project PC rather than embedding a preset latest version.
+
+## Previous 0.8.0 verification
+
+Completed 2026-10-12:
+
+- Full regression suite: 65 passed, 0 failed, 0 skipped (51 retained cases plus 14 new repair cases). Only isolated simulated projects/tools were used.
+- All 13 skills passed validation; all 17 relative skill-reference links resolved.
+- 17 PowerShell scripts, 19 JavaScript modules (including hidden hooks), 21 TOML files and 24 JSON/asmdef files parsed. The untouched initial state validated.
+- The C# helper passed the mock API-shape compile, including a separate compile of the final connected-Editor export entry point. This is not actual Unity compilation.
+- No current-user paths or mock-only facts were found in the portable template/skills. No live Unity, locally installed Unity CLI/MCP, Git operation or external store was used.
+
+Mock results do not certify actual Unity compatibility, licensing truth, human enjoyment, store approval or a completed game. Real-project rehearsal remains deferred until the user explicitly decides to begin it; the future procedure is retained in docs/rehearsal.md.
+
+## Previous 0.7.0 repair history (retained)
+
+Purpose: a portable Unity workflow from idea to a complete playable, shipment-ready delivery package. This report describes template verification, not a completed game.
+
+## Applied repairs
+
+- New failed asset, release-readiness, support and other candidate reviews now block old passes. Explicit rechecks must match candidate/source/target and every failed review check ID; delivery failures also require the same channel.
+- Slice approval saves an immutable, approval-bound required feature/content/scenario baseline. Changing an existing scenario's meaning, removing required content or demoting it to optional blocks fresh readiness. An explicitly authorized requirements update preserves history and reopens production/downstream approvals. Routine coding choices, file paths and completion links do not create extra scope questions.
+- Player observations and covered automated tests bind to the actual requirement definitions with a pre-run stamp. Changed acceptance makes affected old results stale without destroying history. The test helper captures definitions before running named assertions.
+- Real build reports must match project Editor version, backend, x64 architecture, configuration, ordered scenes, player filename and recipe hash. The C# helper checks actual Unity settings and BuildReport facts rather than silently changing them. Fresh output folder names remain flexible.
+- Completed foundation setup now leads to the missing technical plan/estimate. Work queues reject misspelled stages, wrong field types, unknown dependencies and dependency loops.
+- MCP version discovery resolves the active embedded/local/locked package, not an old cache copy. Ambiguous/unresolved metadata is unknown; current-release queries and separate server handshake checks remain dynamic and read-only.
+- Package admission binds ownership evidence to the real resolved package.json, name/version/reference/locked commit and license receipt. A read-only identity helper collects the records; unrelated project files cannot replace metadata.
+- Published completion requires actual channel/release/download identity with a matching hashed customer receipt after authorization for this candidate and channels. Each chosen channel needs verification; direct delivery does not stand in for a store.
+- The final candidate requires a human launch-to-ending-to-exit player-journey with honest clarity/enjoyment/completeness feedback, tracked follow-ups and no unresolved blockers. Automated-only journeys do not satisfy it. Beginner-friendly instructions were updated within the existing thirteen skills; no Git automation, mobile scope or marketplace work was added.
+
+- Later failed/blocked checks on the active candidate now block readiness despite earlier passes. Only a valid matching passed recheck with explicit supersedes IDs resolves them; changing game files requires a replacement candidate and renewed verification.
+- Actual ZIP entries and directory delivery files are hashed and compared with the whole candidate layout. Invalid/unrelated/traversal/duplicate archives fail. New package and installation helpers collect inventories; external Windows test installations are supported without requiring those folders to remain present for historical records.
+- Both test helpers consume a named-test coverage map and derive feature/content/defect IDs from actual passing NUnit cases. Full XML parsing rejects malformed documents, contradictory counts and DTDs. QA, development and release instructions now maintain coverage, bug verification and the required evidence instead of only describing it.
+- next uses record validity, blockers, unresolved failures, bug checks, dependency-ready current-stage tasks and missing gate criteria. It reports owner/inputs/output/verification/stop conditions, distinguishes readiness from publication, and does not republish completed projects.
+- Batch damaged-evidence retirement preserves the complete original state, cascades build/recheck dependencies and resets affected approvals. A read-only recovery plan lists damaged records. Writer-lock recovery is guarded against concurrent writers and still refuses a live PID.
+- Asset checks cover arbitrary runtime non-code payloads, StreamingAssets and native libraries, plus version-bound direct/transitive package ownership or reviewed non-shipping exclusions. Folder manifests reduce per-file paperwork without skipping license review.
+- Required Windows scenarios cover normal-user installation, focus/display recovery and conditional save/update compatibility. Fresh player folders prevent stale companions entering a new build. Removed unused non-Windows cases/docs and the forced medium specialist setting. Package metadata and installer now agree on the canonical version 0.7.0; installer reads that version rather than maintaining another preset.
+
+- Fixed the Unity build helper's BuildFailedException namespace and used BuildPlayerOptions. Added import/compile preparation before source fingerprints, explicit disposable prototype builds and production prototype-dependency/Resources rejection.
+- Linked a built candidate, target and source fingerprint to both Editor test modes; zero/failed tests fail and failed run receipts/logs remain. Added the Play Mode assembly alongside Edit Mode. Bootstrap must create real game tests, not dummy pass counters.
+- Upgraded state/receipts to v3 with typed reports: player artifacts, NUnit counts, measured budgets, real-observation fields, clean-install candidate payload identity and immutable receipt hashes. Execution evidence cannot omit its source fingerprint. These checks reject common unsupported claims, not intentionally fabricated evidence.
+- Made traceability/content/asset completion checks reject empty links, absent files, stale or wrong evidence, unresolved placeholders and unknown ownership/license records. Each must-have feature and required content item needs candidate-bound behavioral evidence.
+- Added engine-setup and per-target build-plan records; validate positive budgets and profile/save-contract agreement. setup-engine is in the first-session path and required before bootstrap. CLI/Pipeline/MCP release checks use canonical current sources; unknown is not reported as current. MCP package, server and connection remain distinct facts.
+- Fixed full-JSON CLI parsing and exit/error handling; only a ready connection for the exact project selects CLI. Integration discovery is read-only and suggests missing tools/compatible upgrades without installing them.
+- Repeated full final-candidate quality checks and added ship-ready → shipment-ready. Publication needs a separate authorized begin-launch and customer-path evidence. Development/prototype configurations cannot satisfy final release gates.
+- Reopen now supports earlier passed gates, retains gate history, resets downstream approvals and clears candidates. Scope/budget edits require a decision reference; profile/engine changes after approvals require reopening concept. Legacy migration preserves the full original, resets unverified approvals/evidence and requires profile review.
+- Fixed Windows hook quoting and upward root discovery, including nested folders/spaces without Git. Kept Git entirely user-managed; removed mandatory commit metadata.
+- Added the bounded execute-next loop, real-project rehearsal and evidence contracts. Kept detailed instructions outside the thirteen concise skill entry points. Routine scoped authored assets no longer need repeated permission; purchases, license ambiguity and external actions still do.
+- Consolidated five duplicate .codex/rules Markdown files into docs/standards. Their guidance is retained in the canonical standards; installer Update never deletes files from an existing project.
+
+## Previous 0.7.0 verification on the template
+
+- 51 regression tests passed, 0 failed, 0 skipped: the original 37 cases plus 14 targeted cases for the new repairs. Fixtures are simulated, never proof of a game running or shipping.
+- C# helper compiled against mock API-shape stubs as part of those tests. This is **not** actual Unity compilation.
+- All 13 skills passed the skill validator.
+- 17 PowerShell scripts, 18 JavaScript modules, 21 TOML files and 24 JSON/asmdef files parsed successfully. The untouched initial state validated, and no paths tied to the current user PC were found in the template.
+- No local Unity CLI/MCP readiness check or real Unity Editor execution was performed. Test tools were explicit mocks on disposable projects; no game project, Git workflow or external service was changed.
+
+## Still requires the actual Unity PC/project
+
+When the user decides to begin real-project testing, follow assets/unity-project-template/docs/rehearsal.md on a disposable fresh Unity project with the chosen engine, pipeline and target modules. Actual Editor/package compatibility, game-specific tests, human play, built-player performance, target devices, signing and customer installation cannot be certified from a reusable template. Store/service accounts, purchases and publication remain separately authorized project work.
+
+For existing v1/v2 projects: installer Update dry run, review conflicts/backups, then explicit migrate. Do not copy a fresh state over populated project records. For a new project, follow README.md; copy the whole template folder, preserving hidden directories. No local machine path or preset latest integration version is embedded.
+
+Schema-3 history is preserved. Legacy package evidence or automated reports without a real named-test coverage map may remain readable as history, but stricter fresh gates require new verification and updated feature/content/bug links. This update does not certify real Unity, human play, licensing truth, store approval or a finished game; it improves the portable workflow and its mocked failure-path checks.
+
+Existing schema-3 projects additionally need an approved requirements baseline, fresh recipe-bound builds, requirement-bound tests/observations, final human feedback and channel-bound customer receipts before new final approvals. Preserve existing records during installer Update and follow docs/studio-operations.md; never overwrite them with starter state.
+
+## Previous 0.7.0 final verification — 2026-10-12
+
+The completed version passed the full 51-case suite, all 13 skill validations, all configuration/script parsing and initial-state validation. The suite includes Windows hooks, installer/update preservation, a mock C# API-shape compile, mock CLI/Editor invocations, recipe mismatches, requirement-change freshness, final-human criteria and separate delivery-channel verification. No live Unity Editor, locally installed Unity CLI/MCP or external store was used. Actual Unity import/build/player compatibility, human enjoyment and real delivery still require the future project-PC rehearsal.

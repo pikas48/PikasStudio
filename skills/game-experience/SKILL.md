@@ -1,0 +1,17 @@
+---
+name: game-experience
+description: Design and review player-facing UX, UI, controls, accessibility, input, onboarding, and localization for a complete game. Use for interaction and comprehension problems, not gameplay system ownership.
+---
+
+# Game Experience, Accessibility, and Localization
+
+Make the intended game legible, usable, inclusive, and testable on every approved target platform.
+
+## Workflow
+
+1. Select `ux-design`, `ux-review`, `accessibility-check`, `control-scheme`, `onboarding`, or `localize`.
+2. Read [references/operations.md](references/operations.md) and use the project's approved vision and design rules.
+3. Specify flows, states, feedback, error recovery, input mapping, localization constraints, accessibility settings, and acceptance tests.
+4. Verify UI behavior in the real Unity scene or prefab context; do not invent screenshots as evidence.
+
+Keep game state in gameplay systems, keep presentation replaceable, and identify translation, text expansion, font, contrast, motion, audio, and remapping risks before content lock.

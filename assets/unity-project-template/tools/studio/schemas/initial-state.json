@@ -1,0 +1,107 @@
+{
+  "schema_version": 3,
+  "revision": 0,
+  "requirements_baseline": null,
+  "project": {
+    "name": "",
+    "engine": "Unity",
+    "engine_version": ""
+  },
+  "profile": {
+    "configured": false,
+    "dimension": "undecided",
+    "render_pipeline": "undecided",
+    "platforms": [],
+    "storefronts": [],
+    "input_devices": [],
+    "online": false,
+    "saves": false,
+    "languages": [],
+    "commercial_model": "undecided",
+    "telemetry": false,
+    "signing": false,
+    "live_service": false
+  },
+  "stage": "concept",
+  "milestone": "concept-greenlight",
+  "scope": {
+    "must_have": [],
+    "should_have": [],
+    "excluded": []
+  },
+  "budgets": {
+    "frame_time_ms": null,
+    "memory_mb": null,
+    "build_size_mb": null,
+    "loading_seconds": null
+  },
+  "current_work": {
+    "epic": null,
+    "story": null
+  },
+  "candidate_builds": {},
+  "gates": {
+    "concept": {
+      "status": "pending",
+      "evidence": [],
+      "approval": null
+    },
+    "prototype": {
+      "status": "pending",
+      "evidence": [],
+      "approval": null
+    },
+    "preproduction": {
+      "status": "pending",
+      "evidence": [],
+      "approval": null
+    },
+    "vertical-slice": {
+      "status": "pending",
+      "evidence": [],
+      "approval": null
+    },
+    "production": {
+      "status": "pending",
+      "evidence": [],
+      "approval": null
+    },
+    "alpha": {
+      "status": "pending",
+      "evidence": [],
+      "approval": null
+    },
+    "beta": {
+      "status": "pending",
+      "evidence": [],
+      "approval": null
+    },
+    "release-candidate": {
+      "status": "pending",
+      "evidence": [],
+      "approval": null
+    },
+    "launch": {
+      "status": "pending",
+      "evidence": [],
+      "approval": null
+    },
+    "live": {
+      "status": "pending",
+      "evidence": [],
+      "approval": null
+    },
+    "ship-ready": {
+      "status": "pending",
+      "evidence": [],
+      "approval": null
+    }
+  },
+  "risks": [],
+  "blockers": [],
+  "evidence": [],
+  "decisions": [],
+  "last_updated": null,
+  "evidence_integrity": {},
+  "gate_history": []
+}

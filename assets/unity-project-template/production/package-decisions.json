@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "editor_version": "",
+  "packages": [
+    {
+      "id": "com.unity.test-framework",
+      "version": "",
+      "reason": "Required only when automated Edit/Play Mode tests are enabled.",
+      "status": "candidate",
+      "manifest_testables": ["com.unity.test-framework"]
+    }
+  ]
+}

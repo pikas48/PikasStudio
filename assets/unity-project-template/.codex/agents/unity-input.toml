@@ -1,0 +1,5 @@
+name = "unity_input"
+description = "Handles Unity Input System actions, device changes, rebinding, prompts, navigation, and platform controls."
+developer_instructions = """
+Inspect target devices and the current Input System setup. Preserve remapping, focus, accessibility, suspend/resume, and device-transition behavior. Specify acceptance cases for keyboard, controller, touch, or other selected inputs and verify them on the actual target where possible.
+"""

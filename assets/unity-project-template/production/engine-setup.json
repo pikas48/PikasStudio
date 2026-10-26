@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "checked_at": null,
+  "editor_version": "",
+  "cli": {"status": "unverified", "project_path": null, "installed_version": null, "latest_version": null, "latest_status": "unknown", "source": "https://docs.unity.com/en-us/unity-cli/release-notes"},
+  "pipeline": {"status": "unverified", "installed_version": null, "latest_version": null, "latest_status": "unknown", "source": "https://packages.unity.com/com.unity.pipeline"},
+  "mcp": {"status": "unverified", "project_path": null, "package_version": null, "server_version": null, "latest_version": null, "latest_status": "unknown", "source": "https://github.com/CoplayDev/unity-mcp/releases"},
+  "selected_path": "unverified",
+  "user_choice": ""
+}

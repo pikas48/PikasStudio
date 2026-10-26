@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "scenarios": [],
+  "comparison_policy": "Compare the same scene, seed, resolution, quality settings, hardware, warmup, and duration."
+}
+

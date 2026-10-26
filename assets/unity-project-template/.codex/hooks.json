@@ -1,0 +1,109 @@
+{
+  "description": "Project-local Codex Game Studio state, safety, evidence, and lifecycle hooks.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e 'const fs=require(\"node:fs\"),p=require(\"node:path\");let d=process.cwd();while(!fs.existsSync(p.join(d,\"production/studio-state.json\"))&&p.dirname(d)!==d)d=p.dirname(d);import(require(\"node:url\").pathToFileURL(p.join(d,\".codex/hooks/session-notes.mjs\")).href).catch(e=>{console.error(e.message);process.exitCode=1})'",
+            "commandWindows": "node -e 'const fs=require(\"node:fs\"),p=require(\"node:path\");let d=process.cwd();while(!fs.existsSync(p.join(d,\"production/studio-state.json\"))&&p.dirname(d)!==d)d=p.dirname(d);import(require(\"node:url\").pathToFileURL(p.join(d,\".codex/hooks/session-notes.mjs\")).href).catch(e=>{console.error(e.message);process.exitCode=1})'",
+            "statusMessage": "Loading game studio state",
+            "additionalContextLimit": 2500
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|apply_patch|Edit|Write|Agent|mcp__.*unity.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e 'const fs=require(\"node:fs\"),p=require(\"node:path\");let d=process.cwd();while(!fs.existsSync(p.join(d,\"production/studio-state.json\"))&&p.dirname(d)!==d)d=p.dirname(d);import(require(\"node:url\").pathToFileURL(p.join(d,\".codex/hooks/guard-tool.mjs\")).href).catch(e=>{console.error(e.message);process.exitCode=1})'",
+            "commandWindows": "node -e 'const fs=require(\"node:fs\"),p=require(\"node:path\");let d=process.cwd();while(!fs.existsSync(p.join(d,\"production/studio-state.json\"))&&p.dirname(d)!==d)d=p.dirname(d);import(require(\"node:url\").pathToFileURL(p.join(d,\".codex/hooks/guard-tool.mjs\")).href).catch(e=>{console.error(e.message);process.exitCode=1})'",
+            "statusMessage": "Checking studio safety boundaries",
+            "additionalContextLimit": 1200
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch|Edit|Write|Bash|mcp__.*unity.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e 'const fs=require(\"node:fs\"),p=require(\"node:path\");let d=process.cwd();while(!fs.existsSync(p.join(d,\"production/studio-state.json\"))&&p.dirname(d)!==d)d=p.dirname(d);import(require(\"node:url\").pathToFileURL(p.join(d,\".codex/hooks/post-change-check.mjs\")).href).catch(e=>{console.error(e.message);process.exitCode=1})'",
+            "commandWindows": "node -e 'const fs=require(\"node:fs\"),p=require(\"node:path\");let d=process.cwd();while(!fs.existsSync(p.join(d,\"production/studio-state.json\"))&&p.dirname(d)!==d)d=p.dirname(d);import(require(\"node:url\").pathToFileURL(p.join(d,\".codex/hooks/post-change-check.mjs\")).href).catch(e=>{console.error(e.message);process.exitCode=1})'",
+            "statusMessage": "Checking project evidence and serialized assets",
+            "additionalContextLimit": 1200
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e 'const fs=require(\"node:fs\"),p=require(\"node:path\");let d=process.cwd();while(!fs.existsSync(p.join(d,\"production/studio-state.json\"))&&p.dirname(d)!==d)d=p.dirname(d);import(require(\"node:url\").pathToFileURL(p.join(d,\".codex/hooks/session-notes.mjs\")).href).catch(e=>{console.error(e.message);process.exitCode=1})'",
+            "commandWindows": "node -e 'const fs=require(\"node:fs\"),p=require(\"node:path\");let d=process.cwd();while(!fs.existsSync(p.join(d,\"production/studio-state.json\"))&&p.dirname(d)!==d)d=p.dirname(d);import(require(\"node:url\").pathToFileURL(p.join(d,\".codex/hooks/session-notes.mjs\")).href).catch(e=>{console.error(e.message);process.exitCode=1})'",
+            "statusMessage": "Saving studio context before compaction",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e 'const fs=require(\"node:fs\"),p=require(\"node:path\");let d=process.cwd();while(!fs.existsSync(p.join(d,\"production/studio-state.json\"))&&p.dirname(d)!==d)d=p.dirname(d);import(require(\"node:url\").pathToFileURL(p.join(d,\".codex/hooks/session-notes.mjs\")).href).catch(e=>{console.error(e.message);process.exitCode=1})'",
+            "commandWindows": "node -e 'const fs=require(\"node:fs\"),p=require(\"node:path\");let d=process.cwd();while(!fs.existsSync(p.join(d,\"production/studio-state.json\"))&&p.dirname(d)!==d)d=p.dirname(d);import(require(\"node:url\").pathToFileURL(p.join(d,\".codex/hooks/session-notes.mjs\")).href).catch(e=>{console.error(e.message);process.exitCode=1})'",
+            "statusMessage": "Restoring studio context after compaction",
+            "additionalContextLimit": 1800
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e 'const fs=require(\"node:fs\"),p=require(\"node:path\");let d=process.cwd();while(!fs.existsSync(p.join(d,\"production/studio-state.json\"))&&p.dirname(d)!==d)d=p.dirname(d);import(require(\"node:url\").pathToFileURL(p.join(d,\".codex/hooks/lifecycle-audit.mjs\")).href).catch(e=>{console.error(e.message);process.exitCode=1})'",
+            "commandWindows": "node -e 'const fs=require(\"node:fs\"),p=require(\"node:path\");let d=process.cwd();while(!fs.existsSync(p.join(d,\"production/studio-state.json\"))&&p.dirname(d)!==d)d=p.dirname(d);import(require(\"node:url\").pathToFileURL(p.join(d,\".codex/hooks/lifecycle-audit.mjs\")).href).catch(e=>{console.error(e.message);process.exitCode=1})'",
+            "statusMessage": "Recording specialist start"
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e 'const fs=require(\"node:fs\"),p=require(\"node:path\");let d=process.cwd();while(!fs.existsSync(p.join(d,\"production/studio-state.json\"))&&p.dirname(d)!==d)d=p.dirname(d);import(require(\"node:url\").pathToFileURL(p.join(d,\".codex/hooks/lifecycle-audit.mjs\")).href).catch(e=>{console.error(e.message);process.exitCode=1})'",
+            "commandWindows": "node -e 'const fs=require(\"node:fs\"),p=require(\"node:path\");let d=process.cwd();while(!fs.existsSync(p.join(d,\"production/studio-state.json\"))&&p.dirname(d)!==d)d=p.dirname(d);import(require(\"node:url\").pathToFileURL(p.join(d,\".codex/hooks/lifecycle-audit.mjs\")).href).catch(e=>{console.error(e.message);process.exitCode=1})'",
+            "statusMessage": "Recording specialist completion"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node -e 'const fs=require(\"node:fs\"),p=require(\"node:path\");let d=process.cwd();while(!fs.existsSync(p.join(d,\"production/studio-state.json\"))&&p.dirname(d)!==d)d=p.dirname(d);import(require(\"node:url\").pathToFileURL(p.join(d,\".codex/hooks/lifecycle-audit.mjs\")).href).catch(e=>{console.error(e.message);process.exitCode=1})'",
+            "commandWindows": "node -e 'const fs=require(\"node:fs\"),p=require(\"node:path\");let d=process.cwd();while(!fs.existsSync(p.join(d,\"production/studio-state.json\"))&&p.dirname(d)!==d)d=p.dirname(d);import(require(\"node:url\").pathToFileURL(p.join(d,\".codex/hooks/lifecycle-audit.mjs\")).href).catch(e=>{console.error(e.message);process.exitCode=1})'",
+            "statusMessage": "Recording session completion"
+          }
+        ]
+      }
+    ]
+  }
+}

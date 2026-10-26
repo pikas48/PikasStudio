@@ -1,0 +1,24 @@
+{
+  "name": "offline-desktop",
+  "dimension": "undecided",
+  "render_pipeline": "undecided",
+  "platforms": [
+    "StandaloneWindows64"
+  ],
+  "storefronts": [
+    "undecided"
+  ],
+  "input_devices": [
+    "keyboard-mouse"
+  ],
+  "online": false,
+  "saves": true,
+  "languages": [
+    "en"
+  ],
+  "commercial_model": "premium",
+  "telemetry": false,
+  "signing": false,
+  "live_service": false
+}
+

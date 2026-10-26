@@ -1,0 +1,17 @@
+# Local maintenance output, not the distributable template.
+/node_modules/
+/.cache/
+/work/
+/outputs/
+/artifacts/
+/.codex/
+
+# Never store local secrets in the template repository.
+.env
+.env.*
+!.env.example
+
+# Operating-system clutter.
+.DS_Store
+Thumbs.db
+Desktop.ini
