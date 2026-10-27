@@ -1,5 +1,7 @@
 # Prototype operations
 
+This reference is the Unity branch. For Unreal Engine operations, use [unreal.md](unreal.md) instead.
+
 Each prototype produces a hypothesis record, timebox, success metric, experiment build/scene, observed result, and promote/pivot/discard decision. Human observations are evidence only when a person actually played the build.
 
 - `prototype-plan`: state one risky hypothesis, success metric, timebox, owner, and disposable boundary.

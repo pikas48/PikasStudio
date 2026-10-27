@@ -1,3 +1,116 @@
+# Version 0.22.0 repairs — 2026-10-27
+
+- Unreal final release reviews now require an actual Win64 Game Shipping package.
+  The build matrix separates iteration/Editor checks from final delivery;
+  development previews cannot pass shipment readiness. Automation results retain
+  their real target, configuration, and source identity, while applicable player,
+  install, performance, and human-journey checks use the final Shipping candidate.
+- Runtime prerequisites now have a per-channel delivery plan and an observed
+  clean-Windows installation/first-launch check. Records capture the baseline,
+  runtime versions before/after, delivery actions, package identity, logs, and
+  result. A development-PC launch or a merely bundled installer is insufficient.
+  Clean VM checks remain separate from hardware/performance and human play tests.
+- The canonical procedure is in the Unreal starter's `docs/unreal-engine.md`.
+  Project agreements, beginner guidance, gate reviews, build/release/journey
+  records, definition of done, and the foundation/quality/release skill references
+  point to it. Missing or failed checks block the manual readiness review.
+
+These changes update the reusable instructions and records. They add no Unreal
+automation or state schema migration. No real project, VM, engine installation,
+Nwiro connection, or user settings were changed.
+
+Verification: **23/23 template fixture tests passed, zero failed or skipped**,
+including installation of the updated Unreal records/skills, manifest hashes,
+safe updates, and session context. All 13 skills passed the skill validator;
+JSON/YAML configuration, Markdown links, and whitespace checks passed. A manual
+consistency review checked that Development-only output and development-PC-only
+launches leave readiness incomplete, while Editor tests and VM prerequisite
+checks remain distinct from Shipping-player and real-hardware evidence. No
+word-matching tests or engine automation were added for these instruction fixes.
+
+# Version 0.21.0 repairs — 2026-10-27
+
+- Unity commands, installed hooks, and the plugin session summary now share one
+  project resolver. It stops at the nearest detected engine project, refuses
+  wrong-engine/ambiguous projects and missing Unity state, and preserves normal
+  operation from subfolders. Installed hooks skip inapplicable projects without
+  reading or writing an ancestor project's records.
+- Installation inspection resolves actual filesystem locations before comparing
+  the install with the candidate. Ancestor junctions cannot make the candidate,
+  its parent, or its contents count as an independent installation. The hashed
+  inventory captures both physical roots, and fresh delivery checks use them.
+  Existing local installations are checked for changed aliases; retained proof
+  stays portable when an external installation is moved or removed.
+- Older inventories remain readable history and need actual reinspection for
+  fresh approval. Unity state/receipt schemas are unchanged. Four new regression
+  cases cover the reported failures, direct/configured hooks, ordinary subfolder
+  use, independent copies, portable snapshots, and legacy records.
+
+Verification: **175/175 tests passed, zero failed, zero skipped**, including all
+four new regression cases (about 8 minutes 21 seconds). The six focused checks
+also passed. All 19 PowerShell scripts and 25 JavaScript modules parsed, as did
+configuration files; Markdown links, untouched Unity state, and whitespace
+checks passed. Reproduce with
+`node --test scripts/test-studio.mjs scripts/test-template.mjs`.
+All verification uses temporary fixtures; real engine projects, Nwiro, and user
+settings are untouched.
+
+# Version 0.20.0 repair report — 2026-10-27
+
+Purpose: repair the three findings from the Unity/Unreal template review,
+then review installation, skills, session hooks, project records, and release
+boundaries again. Work is confined to the reusable template and disposable
+fixtures; no real game, engine, Nwiro installation, or user settings were changed.
+
+## Repairs
+
+1. All thirteen skills now select the engine before reading operation guidance.
+   Each has a dedicated Unreal reference covering its advertised operations.
+   Unreal quality, asset, production, release, and other specialist work uses
+   supplied Markdown records and actual Unreal results. Unity's JSON schemas,
+   NUnit coverage, helper scripts, and automatic gate checks stay in the Unity
+   branch. The Unreal records include scope/content, rights, defects, tests,
+   performance, player journeys, saves, delivery, and support.
+2. Both installers check destination types and every parent directory during
+   preflight. An existing directory at a required file, or a file at a required
+   directory, stops installation before project writes. Unreal updates preserve
+   user edits, retain incoming conflict copies, and back up replaced files and
+   the previous manifest, including a damaged manifest.
+3. The plugin session hook reads Unreal Markdown or Unity JSON from the nearest
+   project. A detected engine project with missing state is a boundary: it never
+   loads another project's ancestor state. Mixed-engine identities need
+   resolution. Linked, oversized, non-file, and unreadable state is reported
+   without importing its contents. The configured command resolves PLUGIN_ROOT
+   inside Node, including paths containing spaces.
+
+The broad follow-up also clarified each reference's engine branch, updated
+stale version wording, indexed the added records, documented manual approved-scope
+baselines, and included the Nwiro enable/restart step. Metadata is version 0.20.0;
+the Unity state and receipt schemas are unchanged.
+
+## Review and verification
+
+- Full combined run: **171/171 passed, zero failed, zero skipped** in about
+  6 minutes 23 seconds: 148 existing Unity cases plus 23 template cases.
+  Reproduce with `node --test scripts/test-studio.mjs scripts/test-template.mjs`.
+- The new 23-case fixture suite passed, including installation, safe updates,
+  all-path preflight, links, both engines' session context, and the actual plugin
+  hook command under PowerShell with a plugin path containing spaces.
+- All 13 skills passed the skill validator. All 19 PowerShell scripts, 24
+  JavaScript modules, 25 JSON/asmdef files, 21 TOML files, 13 YAML files, and skill
+  frontmatter parsed. Markdown links resolved and the untouched Unity state
+  validated. The shipped skills and Unreal starter contain no machine-specific
+  paths or simulated game facts.
+- Follow-up review covered all thirteen engine routes and advertised operations,
+  installed record/reference availability, installer preflight and update
+  behavior, session project boundaries, metadata, and release/approval rules.
+  No additional actionable findings remain from this review.
+
+Unreal remains a manual workflow with engine-specific guidance, not automatic
+Unity-equivalent gate enforcement. Fixture results do not establish a real
+Editor import, build, packaged-player run, human playtest, or live Nwiro/MCP
+connection. Those checks remain for a future real project.
+
 # Version 0.16.0 repair report
 
 Purpose: apply the six repairs and the package-refresh guidance improvement

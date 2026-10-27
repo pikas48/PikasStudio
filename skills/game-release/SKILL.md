@@ -7,7 +7,11 @@ description: Prepare signed release candidates, store and platform metadata, com
 
 Make a release reproducible, supportable, and reversible.
 
-## Workflow
+## Engine route
+
+Identify the engine from the actual project descriptor (`.uproject` for Unreal, or Unity's project folders/version file). For **Unreal Engine**, read [references/unreal.md](references/unreal.md), complete the selected operation there, and skip the Unity workflow and its operation references below. For **Unity**, continue below. Resolve an ambiguous project identity before engine changes.
+
+## Unity workflow
 
 1. Select `release-checklist`, `launch-checklist`, `package-sign`, `store-readiness`, `changelog`, `patch-notes`, `rollback-plan`, `hotfix`, `day-one-patch`, or `team-release`.
 2. Read [references/operations.md](references/operations.md).

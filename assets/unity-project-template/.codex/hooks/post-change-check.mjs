@@ -1,5 +1,6 @@
 import fs from 'node:fs';
-import path from 'node:path';
+import {inside} from '../../tools/studio/paths.mjs';
+import {findUnityProjectRoot} from '../../tools/studio/project-root.mjs';
 
 let input = '';
 process.stdin.setEncoding('utf8');
@@ -7,17 +8,9 @@ for await (const chunk of process.stdin) input += chunk;
 let event = {};
 try { event = JSON.parse(input || '{}'); } catch { event = {}; }
 
-function findRoot(start) {
-  let current = path.resolve(start || process.cwd());
-  for (;;) {
-    if (fs.existsSync(path.join(current, 'production', 'studio-state.json'))) return current;
-    const parent = path.dirname(current);
-    if (parent === current) return path.resolve(start || process.cwd());
-    current = parent;
-  }
-}
-const cwd = findRoot(event.cwd || process.cwd());
-const stateFile = path.join(cwd, 'production', 'studio-state.json');
+const cwd = findUnityProjectRoot(event.cwd || process.cwd());
+if (!cwd) process.exit(0);
+const stateFile = inside(cwd, 'production/studio-state.json');
 const warnings = [];
 if (fs.existsSync(stateFile)) {
   try {

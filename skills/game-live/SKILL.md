@@ -7,7 +7,11 @@ description: Operate a shipped game through launch monitoring, telemetry, crashe
 
 Protect players and the release while learning from real usage.
 
-## Workflow
+## Engine route
+
+Identify the engine from the actual project descriptor (`.uproject` for Unreal, or Unity's project folders/version file). For **Unreal Engine**, read [references/unreal.md](references/unreal.md), complete the selected operation there, and skip the Unity workflow and its operation references below. For **Unity**, continue below. Resolve an ambiguous project identity before engine changes.
+
+## Unity workflow
 
 1. Select `launch-monitor`, `incident`, `hotfix`, `telemetry-review`, `support-triage`, `content-update`, `live-ops-plan`, or `team-live-ops`.
 2. Read [references/operations.md](references/operations.md).

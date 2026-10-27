@@ -1,5 +1,7 @@
 # Development operations
 
+This reference is the Unity branch. For Unreal Engine operations, use [unreal.md](unreal.md) instead.
+
 - `story-readiness`: confirm design, architecture, assets, UX, dependencies, scope, tests, and definition of done.
 - `dev-story`: implement one ready story, keep changes bounded, and run proportional verification.
 - `story-done`: review diff, tests, evidence, documentation, telemetry, save impact, and release notes.

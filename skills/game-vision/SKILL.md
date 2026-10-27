@@ -7,7 +7,11 @@ description: Define and validate a game's concept, player fantasy, audience, mar
 
 Turn an idea into a bounded product direction that design, engineering, art, QA, and release work can use.
 
-## Workflow
+## Engine route
+
+Identify the engine from the actual project descriptor (`.uproject` for Unreal, or Unity's project folders/version file). For **Unreal Engine**, read [references/unreal.md](references/unreal.md), complete the selected operation there, and skip the Unity workflow and its operation references below. For **Unity**, continue below. Resolve an ambiguous project identity before engine changes.
+
+## Unity workflow
 
 1. Read `production/studio-state.json` when present and preserve already approved constraints.
 2. Select the operation from `brainstorm`, `quick-design`, `scope-check`, `market-check`, `platform-fit`, `commercial-model`, or `concept-greenlight`.

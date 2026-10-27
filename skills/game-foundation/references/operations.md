@@ -1,9 +1,11 @@
 # Foundation operations
 
+This reference is the Unity branch. For Unreal Engine operations, use [unreal.md](unreal.md) instead.
+
 Foundation work must produce a package/editor facts record, an architecture/control decision, and a reproducible verification command. Never install optional packages merely because an agent exists.
 
-- `setup-engine`: verify Unity and render-pipeline facts, source control, package baseline, folder policy, editor version, and optional live-Editor integrations.
-- `bootstrap-project`: require the first `setup-engine` result, then create the smallest project structure, assembly strategy, package decision record, both Edit Mode and Play Mode test harnesses, local verification command, and build matrix. Implement real game-specific tests; empty assemblies do not count as passed tests. Verify compile/package compatibility before gameplay work.
+- `setup-engine`: verify Unity engine facts, source control, dependency/package baseline, folder policy, Editor version, and optional live-Editor integrations. Follow [unity.md](unity.md) and the preflight below.
+- `bootstrap-project`: require the first `setup-engine` result, then create the smallest Unity structure, dependency decision record, local verification command, and build matrix. Establish Edit Mode and Play Mode test paths. Implement real game-specific checks; empty harnesses do not count as passed. Verify compile/package compatibility before gameplay work.
 - `create-architecture`: document runtime boundaries, data flow, ownership, serialization, scenes, and extension points.
 - `architecture-decision`: write an ADR with options, tradeoffs, decision, consequences, and revisit trigger.
 - `architecture-review`: inspect implementation against the approved architecture and identify drift.

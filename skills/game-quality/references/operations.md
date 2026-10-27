@@ -1,5 +1,7 @@
 # Quality operations
 
+This reference is the Unity branch. For Unreal Engine operations, use [unreal.md](unreal.md) instead.
+
 Every quality operation names build identity, target, environment, data, expected behavior, observed behavior, and preserved evidence. Automated results, human playtest observations, and target-device checks are separate evidence types.
 
 Prepare meaningful applicable required coverage before regression, accessibility, rollback or selected online/monetization runs; a launch-only report is not enough. Follow the installed evidence contract for first-release/sandbox/inapplicable handling. Unsuccessful retries are retained as recheck_of, not successful supersedes; source drift retains an honest failed run and needs reimport/rebuild/retest. Resolve all applicable failed attempts with real matching checks, without rewriting history or asking the beginner to maintain the records.

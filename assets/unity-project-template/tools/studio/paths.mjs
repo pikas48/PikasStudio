@@ -15,3 +15,13 @@ export function inside(root,relative){
  }
  return absolute;
 }
+
+// Compare physical directories, so ancestor junctions/aliases cannot turn the
+// candidate output into an apparently separate clean installation.
+export function separateInstallation(candidate,installation){
+ const candidateRoot=fs.realpathSync.native(candidate),installedRoot=fs.realpathSync.native(installation);
+ if(!fs.statSync(candidateRoot).isDirectory()||!fs.statSync(installedRoot).isDirectory())throw Error('Candidate and installation must be directories');
+ const within=(parent,child)=>{const rel=path.relative(parent,child);return !rel||!path.isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+path.sep);};
+ if(within(candidateRoot,installedRoot)||within(installedRoot,candidateRoot))throw Error('Install separately from candidate output; the physical directories overlap');
+ return {candidateRoot,installedRoot};
+}

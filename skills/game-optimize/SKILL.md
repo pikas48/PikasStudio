@@ -7,7 +7,11 @@ description: Diagnose and improve measurable game performance, loading, memory, 
 
 Optimize from evidence, not intuition.
 
-## Workflow
+## Engine route
+
+Identify the engine from the actual project descriptor (`.uproject` for Unreal, or Unity's project folders/version file). For **Unreal Engine**, read [references/unreal.md](references/unreal.md), complete the selected operation there, and skip the Unity workflow and its operation references below. For **Unity**, continue below. Resolve an ambiguous project identity before engine changes.
+
+## Unity workflow
 
 1. Select `perf-profile`, `visual-diagnosis`, `memory-budget`, `loading-budget`, `build-size`, or `team-polish`.
 2. Read [references/operations.md](references/operations.md).

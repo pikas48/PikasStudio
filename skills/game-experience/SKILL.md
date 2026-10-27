@@ -7,7 +7,11 @@ description: Design and review player-facing UX, UI, controls, accessibility, in
 
 Make the intended game legible, usable, inclusive, and testable on every approved target platform.
 
-## Workflow
+## Engine route
+
+Identify the engine from the actual project descriptor (`.uproject` for Unreal, or Unity's project folders/version file). For **Unreal Engine**, read [references/unreal.md](references/unreal.md), complete the selected operation there, and skip the Unity workflow and its operation references below. For **Unity**, continue below. Resolve an ambiguous project identity before engine changes.
+
+## Unity workflow
 
 1. Select `ux-design`, `ux-review`, `accessibility-check`, `control-scheme`, `onboarding`, or `localize`.
 2. Read [references/operations.md](references/operations.md) and use the project's approved vision and design rules.

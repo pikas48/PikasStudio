@@ -7,7 +7,11 @@ description: Prepare, implement, review, and close approved game-development sto
 
 Deliver one coherent, tested story at a time while protecting architecture, scope, and player-facing intent.
 
-## Workflow
+## Engine route
+
+Identify the engine from the actual project descriptor (`.uproject` for Unreal, or Unity's project folders/version file). For **Unreal Engine**, read [references/unreal.md](references/unreal.md), complete the selected operation there, and skip the Unity workflow and its operation references below. For **Unity**, continue below. Resolve an ambiguous project identity before engine changes.
+
+## Unity workflow
 
 1. Select `story-readiness`, `dev-story`, `story-done`, `code-review`, `team-combat`, `team-ui`, `team-audio`, `team-narrative`, or `team-level`.
 2. Read [references/operations.md](references/operations.md).

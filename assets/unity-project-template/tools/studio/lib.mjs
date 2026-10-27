@@ -9,6 +9,7 @@ import {externalPackageFiles} from './package-identity.mjs';
 import {prototypeResolved} from './experiments.mjs';
 import {traceCheck,assetCheck,contentCheck,foundationCheck,defectCheck} from './project-checks.mjs';
 import {inside} from './paths.mjs';
+import {findProject} from './project-root.mjs';
 export {inside} from './paths.mjs';
 export const stages=['concept','preproduction','prototype','vertical-slice','production','alpha','beta','release-candidate','ship-ready','launch','live','complete'];
 export const stageIndex=stage=>stages.indexOf(stage==='shipment-ready'?'launch':stage);
@@ -24,9 +25,11 @@ export function hash(file){
  try{let count;while((count=fs.readSync(fd,buffer,0,buffer.length,null))>0)digest.update(buffer.subarray(0,count));const result=digest.digest('hex');validationCache?.hashes.set(key,result);return result;}finally{fs.closeSync(fd);}
 }
 export function rootFrom(start=process.cwd()){
- let root=path.resolve(start);
- while(!fs.existsSync(path.join(root,'production/studio-state.json'))){const parent=path.dirname(root);if(parent===root)throw Error('No studio project found');root=parent;}
- return root;
+ const project=findProject(start);
+ if(!project)throw Error('No studio project found');
+ if(project.engine!=='Unity')throw Error('Unity tools require a Unity project; nearest project is '+project.engine+' at '+project.root);
+ if(!fs.existsSync(path.join(project.root,'production/studio-state.json')))throw Error('Unity project has no studio state: '+project.root+'; initialize this project before running studio commands');
+ return project.root;
 }
 // Dependency-free evaluator for precisely the JSON Schema keywords used by our schemas.
 export function schemaErrors(value,schema,at='$',errors=[]){

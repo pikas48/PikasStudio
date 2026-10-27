@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {inspectFile} from './inspect.mjs';
+import {separateInstallation} from './paths.mjs';
 const safe=relative=>typeof relative==='string'&&!!relative&&!relative.includes('\\')&&!relative.includes(':')&&!relative.startsWith('/')&&!relative.split('/').some(part=>!part||part==='.'||part==='..');
 const absoluteWindows=value=>typeof value==='string'&&/^(?:[a-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)/i.test(value)&&path.win32.isAbsolute(value);
 export function validateDelivery(root,receipt,report,ctx,requireArtifact,fail){
@@ -51,6 +52,21 @@ export function validateDelivery(root,receipt,report,ctx,requireArtifact,fail){
  if(!requireArtifact(installation.inventory))return;
  const inventory=ctx.read(ctx.inside(root,installation.inventory));
  if(inventory.schema_version!==1||inventory.type!=='windows-installation'||path.win32.normalize(inventory.root||'').replace(/[\\/]+$/,'').toLowerCase()!==installedRoot)fail('installed inventory identity differs');
+ if(ctx.fresh){
+  if(!absoluteWindows(inventory.physical_root)||!absoluteWindows(inventory.candidate_physical_root))fail('Repeat installation inspection to retain both physical directory identities');
+  else {
+   const normalize=value=>path.win32.normalize(value).replace(/[\\/]+$/,'').toLowerCase();
+   const physicalRoot=normalize(inventory.physical_root),physicalCandidate=normalize(inventory.candidate_physical_root);
+   if(physicalRoot!==installedRoot)fail('installation root must be the inspected physical directory');
+   if(within(physicalRoot,physicalCandidate)||within(physicalCandidate,physicalRoot))fail('installation physical directory overlaps candidate output');
+   // Retained snapshots remain portable when the external installation is gone.
+   // If it still exists here, reject aliases introduced since the observation.
+   if(process.platform==='win32'&&fs.existsSync(installation.root)){
+    const actual=separateInstallation(ctx.inside(root,path.posix.dirname(built.output)),installation.root);
+    if(normalize(actual.installedRoot)!==physicalRoot)fail('installation physical directory changed; repeat inspection');
+   }
+  }
+ }
  compare(inventory.files,'installed inventory');
 }
 export function publicationIdentity(state){return 'candidate approval: '+JSON.stringify({builds:Object.entries(state.candidate_builds).sort(([a],[b])=>a.localeCompare(b)),requirements:state.requirements_baseline?.sha256||null,channels:[...state.profile.storefronts].sort()});}

@@ -7,7 +7,11 @@ description: Design, map, review, balance, and propagate changes across gameplay
 
 Create testable game rules that reinforce the approved player fantasy and remain feasible within scope.
 
-## Workflow
+## Engine route
+
+Identify the engine from the actual project descriptor (`.uproject` for Unreal, or Unity's project folders/version file). For **Unreal Engine**, read [references/unreal.md](references/unreal.md), complete the selected operation there, and skip the Unity workflow and its operation references below. For **Unity**, continue below. Resolve an ambiguous project identity before engine changes.
+
+## Unity workflow
 
 1. Read the approved vision and `production/studio-state.json` before changing a system.
 2. Select `map-systems`, `design-system`, `review-all-gdds`, `propagate-design-change`, `balance-check`, `content-audit`, `consistency-check`, or `design-review`.

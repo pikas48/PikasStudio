@@ -16,7 +16,7 @@ if ($nodeMajor -lt 20) { throw 'Node.js 20+ required' }
 $package=Split-Path -Parent $PSScriptRoot
 $template=Join-Path $package 'assets/unity-project-template'
 $root=[IO.Path]::TrimEndingDirectorySeparator((Resolve-Path -LiteralPath $ProjectPath).Path)
-function Get-InstallPath([string]$Relative) {
+function Get-InstallPath([string]$Relative,[ValidateSet('File','Directory')][string]$PathType='File') {
  if ([IO.Path]::IsPathRooted($Relative)) { throw 'Use a project-relative installation path' }
  $dest=[IO.Path]::GetFullPath((Join-Path $root $Relative))
  if (-not $dest.StartsWith($root.TrimEnd('\','/')+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Destination escaped project' }
@@ -24,6 +24,8 @@ function Get-InstallPath([string]$Relative) {
  while ($cursor -ne $root) {
   $entry=Get-Item -Force -LiteralPath $cursor -ErrorAction SilentlyContinue
   if ($entry -and ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw "Refusing linked destination: $cursor" }
+  if ($entry -and $cursor -eq $dest -and (($PathType -eq 'File' -and $entry.PSIsContainer) -or ($PathType -eq 'Directory' -and -not $entry.PSIsContainer))) { throw "Destination must be a ${PathType}: $cursor" }
+  if ($entry -and $cursor -ne $dest -and -not $entry.PSIsContainer) { throw "Destination parent must be a directory: $cursor" }
   $cursor=Split-Path -Parent $cursor
  }
  return $dest
@@ -42,8 +44,8 @@ if ($previous.files -is [System.Collections.IDictionary]) {
  foreach ($key in $previous.files.Keys) { if ($previous.files[$key] -is [string] -and $previous.files[$key] -match '^[a-fA-F0-9]{64}$') { $baseline[$key]=$previous.files[$key] } }
 }
 $run=[Guid]::NewGuid().ToString('N')
-$backup=Get-InstallPath "production/install-backups/$run"
-$conflicts=Get-InstallPath "production/install-conflicts/$run"
+$backup=Get-InstallPath "production/install-backups/$run" 'Directory'
+$conflicts=Get-InstallPath "production/install-conflicts/$run" 'Directory'
 $skillsRoot=Join-Path $package 'skills'
 $sources=@(Get-ChildItem -LiteralPath $template -Recurse -File -Force)
 if ($InstallSkills -or $previous.installSkills) { $sources+=@(Get-ChildItem -LiteralPath $skillsRoot -Recurse -File -Force) }

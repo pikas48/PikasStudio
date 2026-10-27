@@ -91,7 +91,8 @@ function evidence(root,kind,{buildReceipt=null,xml=null,patch={},result='passed'
   }
   if(kind==='package-verification'||kind==='distribution-verification'){
    const packaged=createPackage(root,{id:built.id,out:'Builds/delivery-'+cryptoId()});
-   const manifest=read(path.join(root,packaged.package_manifest)),inventoryPath=put(root,dir+'/installed-inventory.json',{schema_version:1,type:'windows-installation',root:'C:\\SIMULATED-install\\'+dir.replaceAll('/','-'),files:manifest.files});
+   const buildReport=read(path.join(root,built.details.report));
+   const manifest=read(path.join(root,packaged.package_manifest)),inventoryPath=put(root,dir+'/installed-inventory.json',{schema_version:1,type:'windows-installation',root:'C:\\SIMULATED-install\\'+dir.replaceAll('/','-'),physical_root:'C:\\SIMULATED-install\\'+dir.replaceAll('/','-'),candidate_physical_root:fs.realpathSync.native(path.join(root,path.posix.dirname(buildReport.output))),files:manifest.files});
    const installation={root:'C:\\SIMULATED-install\\'+dir.replaceAll('/','-'),launched_executable:'C:\\SIMULATED-install\\'+dir.replaceAll('/','-')+'\\Game.exe',user_data_identity:'SIMULATED isolated user',inventory:inventoryPath};
    Object.assign(report,{clean_install:true,fresh_user_data:true,...packaged,installation});artifacts.push(...packaged.artifacts,inventoryPath);
    if(mutatePackage){mutatePackage(root,report);report.tested_sha256=hash(path.join(root,report.tested_artifact));}
@@ -1412,4 +1413,81 @@ test('stale or moved package facts produce a refresh action and preserve release
  const moved=location+'-moved';fs.renameSync(location,moved);assert.equal(cli(root,'next').kind,'package-refresh');exportedPackages(root,[{name:id,version:'fixture-only',source:'registry',resolved_path:moved}]);assert.equal(cli(root,'ready-check').ok,true);assert.equal(cli(root,'next').kind,'publication-choice');assert.equal(fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8'),before);
  const built=read(path.join(root,'production/evidence/'+state(root).candidate_builds[target]+'.json'));cli(root,'begin-launch','--approver','SIMULATED','--reason','SIMULATED authorized delivery','--confirm-user-approval');evidence(root,'distribution-verification',{buildReceipt:built});approve(root,'launch');assert.equal(state(root).stage,'complete');
  const completed=fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8');fs.renameSync(moved,moved+'-archived');assert.equal(cli(root,'next').kind,'complete');assert.equal(fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8'),completed,'completed workflow must not restart package work automatically');
+});
+
+test('studio tools stop at nested engine boundaries without modifying the parent',()=>{
+ const root=fixture(),original=fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8');
+ for(const engine of ['Unreal','Unity','ambiguous']){
+  const child=path.join(root,'nested-'+engine);fs.mkdirSync(child);
+  if(engine!=='Unity'){put(child,'Nested.uproject','{}');put(child,'production/studio-state.md','- Current stage: SIMULATED Unreal');}
+  if(engine!=='Unreal'){fs.mkdirSync(path.join(child,'Assets'));put(child,'Packages/manifest.json',{dependencies:{}});put(child,'ProjectSettings/ProjectVersion.txt','m_EditorVersion: fixture');}
+  if(engine==='Unreal')put(child,'production/studio-state.json',state(root)); // Wrong-engine state must not override the descriptor.
+  for(const command of [['record-decision','--kind','scope','--gate','concept','--approver','SIMULATED','--reason','SIMULATED boundary'],['snapshot','--out','production/should-not-exist.json']]){
+   assert.throws(()=>cli(child,...command),/Unity tools require|Unity project has no studio state/);
+   assert.equal(fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8'),original);
+   assert.ok(!fs.existsSync(path.join(root,'production/should-not-exist.json')));
+  }
+ }
+ const nested=path.join(root,'Assets','ordinary folder');fs.mkdirSync(nested);
+ assert.equal(cli(nested,'record-decision','--kind','scope','--gate','concept','--approver','SIMULATED','--reason','SIMULATED ordinary folder').ok,true);
+ assert.equal(state(root).revision,JSON.parse(original).revision+1);
+});
+
+test('installed hook commands and direct handlers stop at engine boundaries',{skip:!shellAvailable},()=>{
+ const root=fixture(),doc=read(path.join(root,'.codex/hooks.json')),before=hash(path.join(root,'production/studio-state.json'));
+ for(const engine of ['Unreal','Unity']){
+  const child=path.join(root,'nested '+engine);fs.mkdirSync(child);
+  if(engine==='Unreal'){put(child,'Game.uproject','{}');put(child,'production/studio-state.md','- Current stage: SIMULATED');}
+  else{fs.mkdirSync(path.join(child,'Assets'));put(child,'Packages/manifest.json',{dependencies:{}});put(child,'ProjectSettings/ProjectVersion.txt','m_EditorVersion: fixture');}
+  for(const [event,groups]of Object.entries(doc.hooks))for(const group of groups)for(const hook of group.hooks){
+   const result=spawnSync(pwsh,['-NoProfile','-Command',hook.commandWindows],{cwd:child,input:JSON.stringify({cwd:child,hook_event_name:event}),encoding:'utf8'});
+   assert.equal(result.status,0,result.stderr);assert.equal(result.stdout,'');
+  }
+  for(const [handler,event]of [['session-notes','PreCompact'],['lifecycle-audit','SessionEnd'],['post-change-check','PostToolUse']]){
+   const result=spawnSync(process.execPath,[path.join(root,'.codex/hooks/'+handler+'.mjs')],{cwd:child,input:JSON.stringify({cwd:child,hook_event_name:event}),encoding:'utf8'});
+   assert.equal(result.status,0,result.stderr);assert.equal(result.stdout,'');
+  }
+ }
+ assert.equal(hash(path.join(root,'production/studio-state.json')),before);
+ assert.ok(!fs.existsSync(path.join(root,'production/session-notes')));
+ assert.ok(!fs.existsSync(path.join(root,'production/audit')));
+});
+
+test('installation inspection rejects candidate aliases and retains physical identities',()=>{
+ const root=fixture(),outside=fixture(),built=build(root,{extras:{'Game_Data/data.bin':'SIMULATED data'}}),report=read(path.join(root,built.details.report)),source=path.join(root,path.posix.dirname(report.output));
+ const alias=path.join(outside,'project-alias');fs.symlinkSync(root,alias,'junction');
+ try{
+  for(const install of [path.join(alias,path.posix.dirname(report.output)),path.join(alias,'Builds'),path.join(alias,path.posix.dirname(report.output),'Game_Data')]){
+   assert.throws(()=>inspectInstallation(root,{id:built.id,install,userData:'SIMULATED',out:'production/runs/rejected-alias'}),/physical directories overlap/);
+   assert.ok(!fs.existsSync(path.join(root,'production/runs/rejected-alias')));
+  }
+  const separate=path.join(outside,'independent-install');fs.cpSync(source,separate,{recursive:true});
+  const installed=inspectInstallation(root,{id:built.id,install:separate,userData:'SIMULATED isolated profile'}),inventory=read(path.join(root,installed.installation.inventory));
+  assert.equal(inventory.physical_root,fs.realpathSync.native(separate));
+  assert.equal(inventory.candidate_physical_root,fs.realpathSync.native(source));
+  assert.equal(installed.installation.root,inventory.physical_root);
+  const proof=evidence(root,'package-verification',{buildReceipt:built,patch:{installation:installed.installation},extraArtifacts:installed.artifacts});
+  assert.deepEqual(validateReceipt(root,proof,{fresh:true}),[]);
+  fs.renameSync(separate,path.join(outside,'moved-install'));
+  assert.deepEqual(validateReceipt(root,proof,{fresh:true}),[]); // Retained proof does not require keeping the external installation.
+ }finally{fs.unlinkSync(alias);}
+});
+
+test('fresh delivery rejects aliased or missing physical identities while legacy history stays readable',()=>{
+ const root=fixture(),built=build(root),report=read(path.join(root,built.details.report)),outside=fixture(),alias=path.join(outside,'project-alias');fs.symlinkSync(root,alias,'junction');
+ try{
+  assert.throws(()=>evidence(root,'package-verification',{buildReceipt:built,mutatePackage:(r,proof)=>{
+   const install=path.join(alias,path.posix.dirname(report.output)),inventory=read(path.join(r,proof.installation.inventory));
+   proof.installation.root=install;proof.installation.launched_executable=path.join(install,'Game.exe');
+   Object.assign(inventory,{root:install,physical_root:install});put(r,proof.installation.inventory,inventory);
+  }}),/physical directories overlap/);
+  assert.throws(()=>evidence(root,'package-verification',{buildReceipt:built,mutatePackage:(r,proof)=>{
+   const inventory=read(path.join(r,proof.installation.inventory));inventory.physical_root=inventory.candidate_physical_root;put(r,proof.installation.inventory,inventory);
+  }}),/physical directory overlaps candidate|inspected physical directory/);
+  const proof=evidence(root,'package-verification',{buildReceipt:built}),data=read(path.join(root,proof.details.report)),inventoryFile=path.join(root,data.installation.inventory),inventory=read(inventoryFile);
+  delete inventory.physical_root;delete inventory.candidate_physical_root;put(root,data.installation.inventory,inventory);
+  const historical=structuredClone(proof);historical.artifacts.find(item=>item.path===data.installation.inventory).sha256=hash(inventoryFile);
+  assert.deepEqual(validateReceipt(root,historical,{fresh:false}),[]);
+  assert.ok(validateReceipt(root,historical,{fresh:true}).some(error=>error.includes('Repeat installation inspection')));
+ }finally{fs.unlinkSync(alias);}
 });

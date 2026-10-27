@@ -1,5 +1,7 @@
 # Unity quick start
 
+This guide applies only to Unity. For Unreal Engine, use [unreal-quickstart.md](unreal-quickstart.md).
+
 ## Before Codex
 
 Create the project in Unity Hub. Choose the template and Unity version deliberately. If you use Git Desktop, add the project there according to your own workflow; this studio layer does not manage Git. Open the project once so packages import, then close the Editor before the first structural setup pass.

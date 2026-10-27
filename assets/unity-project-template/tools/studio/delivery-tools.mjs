@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {read,inside,rootFrom,hash,validateReceipt} from './lib.mjs';
+import {separateInstallation} from './paths.mjs';
 
 export function inventory(folder){
  if(fs.lstatSync(folder).isSymbolicLink())throw Error('Linked payload root is not allowed');
@@ -41,13 +42,12 @@ export function createPackage(root,{id,format='zip',out='Builds/delivery-'+crypt
 export function inspectInstallation(root,{id,install,userData,out='production/runs/install-'+crypto.randomUUID()}){
  if(process.platform!=='win32'||!path.win32.isAbsolute(install||'')||!userData?.trim())throw Error('Use an actual absolute Windows installation folder and isolated user-data identity');
  const {report,files}=candidate(root,id),candidateFolder=inside(root,path.posix.dirname(report.output));
- const relative=path.relative(candidateFolder,install),inverse=path.relative(install,candidateFolder);
- if(!relative||(!relative.startsWith('..'+path.sep)&&relative!=='..')||(!inverse.startsWith('..'+path.sep)&&inverse!=='..'))throw Error('Install separately from candidate output');
+ const {candidateRoot,installedRoot}=separateInstallation(candidateFolder,install);
  if(!out.startsWith('production/runs/'))throw Error('Inventory output must be under production/runs/');
  const actual=inventory(install);sameFiles(actual,files);
  const inventoryPath=out+'/installed-inventory.json';
- writeNew(inside(root,inventoryPath),{schema_version:1,type:'windows-installation',root:path.resolve(install),recorded_at:new Date().toISOString(),files:actual});
- return{ok:true,installation:{root:path.resolve(install),launched_executable:path.join(install,path.basename(report.output)),user_data_identity:userData,inventory:inventoryPath},artifacts:[inventoryPath],note:'This inspected files only. It did not launch the game, establish a clean install, or observe scenarios.'};
+ writeNew(inside(root,inventoryPath),{schema_version:1,type:'windows-installation',root:installedRoot,physical_root:installedRoot,candidate_physical_root:candidateRoot,recorded_at:new Date().toISOString(),files:actual});
+ return{ok:true,installation:{root:installedRoot,launched_executable:path.join(installedRoot,path.basename(report.output)),user_data_identity:userData,inventory:inventoryPath},artifacts:[inventoryPath],note:'This inspected files only. It did not launch the game, establish a clean install, or observe scenarios.'};
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{const [command,...args]=process.argv.slice(2),o={};for(let i=0;i<args.length;i++){if(!args[i].startsWith('--')||!args[i+1])throw Error('Expected --option VALUE');o[args[i].slice(2)]=args[++i];}const root=rootFrom(o.project);const result=command==='package'?createPackage(root,o):command==='inspect-install'?inspectInstallation(root,{...o,userData:o['user-data']}):(()=>{throw Error('Use package or inspect-install');})();console.log(JSON.stringify(result,null,2));}

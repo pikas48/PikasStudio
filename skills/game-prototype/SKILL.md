@@ -7,7 +7,11 @@ description: Plan, build, evaluate, and retire game prototypes, then define and 
 
 Use prototypes to answer bounded questions, not to accumulate an accidental production codebase.
 
-## Workflow
+## Engine route
+
+Identify the engine from the actual project descriptor (`.uproject` for Unreal, or Unity's project folders/version file). For **Unreal Engine**, read [references/unreal.md](references/unreal.md), complete the selected operation there, and skip the Unity workflow and its operation references below. For **Unity**, continue below. Resolve an ambiguous project identity before engine changes.
+
+## Unity workflow
 
 1. Select `prototype-plan`, `prototype`, `prototype-review`, `promote-or-discard`, `vertical-slice-plan`, `vertical-slice`, or `gate-check`.
 2. Read [references/operations.md](references/operations.md).

@@ -1,6 +1,6 @@
 {
   "name": "codex-game-studio",
-  "version": "0.16.0",
+  "version": "0.22.0",
   "description": "A stage-gated Codex workflow for taking a game from concept through launch and live support.",
   "author": {
     "name": "Codex Game Studio Contributors"
@@ -9,6 +9,7 @@
   "keywords": [
     "game-development",
     "unity",
+    "unreal-engine",
     "production",
     "qa",
     "release"
@@ -17,7 +18,7 @@
   "interface": {
     "displayName": "Codex Game Studio",
     "shortDescription": "Ship a complete game with stage-gated workflows.",
-    "longDescription": "Plan, design, build, test, optimize, release, and operate a game with thirteen routed Codex skills, Unity specialists, evidence receipts, safety hooks, and a Unity project starter.",
+    "longDescription": "Plan, design, build, test, optimize, release, and operate Unity or Unreal Engine games with thirteen routed Codex skills, Unity automation, Unreal project records, and optional Unreal MCP guidance.",
     "developerName": "Codex Game Studio Contributors",
     "category": "Productivity",
     "capabilities": [
@@ -25,7 +26,7 @@
       "Write"
     ],
     "defaultPrompt": [
-      "Use $game-studio to start a new Unity game.",
+      "Use $game-studio to start a new Unity or Unreal Engine game.",
       "Use $game-studio to show the next shipping gate.",
       "Use $game-quality to prepare an alpha test plan."
     ],

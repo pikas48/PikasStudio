@@ -1,5 +1,7 @@
 # Asset operations
 
+This reference is the Unity branch. For Unreal Engine operations, use [unreal.md](unreal.md) instead.
+
 - `art-bible`: define visual language, references, constraints, readability, color, camera, and platform budgets.
 - `asset-spec`: specify an asset's purpose, dimensions, formats, naming, variants, import settings, dependencies, and acceptance checks.
 - `asset-audit`: inventory missing, duplicate, oversized, incorrectly imported, unlicensed, or unused assets.

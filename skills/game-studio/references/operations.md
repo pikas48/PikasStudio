@@ -1,5 +1,7 @@
 # Control-plane operations
 
+This reference is the Unity branch. For Unreal Engine operations, use [unreal.md](unreal.md) instead.
+
 ## Operation contract
 
 Every operation must state its trigger and owner, read the current state/profile, inspect dependencies, write the named artifact, run the smallest relevant verification, and report blockers plus the next decision. Do not claim a gate from a document alone. Use one integrator for state and live Editor writes.
@@ -10,7 +12,7 @@ For a fresh Unity project, inspect the Unity folders and actual Editor/package v
 
 ## `status`
 
-Validate the state file, summarize stage, gate, current work, blockers, risks, evidence, and the next gate criterion. Call out missing or stale evidence.
+Validate the Unity state file and summarize stage, gate, current work, blockers, risks, evidence, and next gate criterion.
 
 ## `next`
 

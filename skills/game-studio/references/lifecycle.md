@@ -4,6 +4,8 @@ The project moves through these stages in order. The user may explicitly waive o
 
 Use the installed project's `production/definition-of-done.md` alongside this lifecycle. It turns the minimum gate evidence below into concrete exit criteria without pretending that a document alone proves the work.
 
+For Unreal projects, the lifecycle is used through the manual process in `docs/studio-operations.md`; the Unity state/evidence CLI does not validate these gates.
+
 | Stage | Purpose | Minimum gate evidence |
 |---|---|---|
 | `concept` | Define the game and its boundaries | Vision, audience, platforms, scope, risks |
@@ -13,9 +15,9 @@ Use the installed project's `production/definition-of-done.md` alongside this li
 | `production` | Build the approved game | Story evidence, milestone status, risk and scope tracking |
 | `alpha` | Reach feature complete | All required systems implemented and testable |
 | `beta` | Reach content complete | Content lock, localization/accessibility, regression, hardware evidence |
-| `release-candidate` | Verify the final release configuration | Same-candidate journey, both test modes, performance, regression, accessibility, assets, hardware and conditional checks |
+| `release-candidate` | Verify the final release configuration | Same-candidate journey, engine-appropriate automated tests, performance, regression, accessibility, assets, hardware and conditional checks |
 | `ship-ready` | Verify a complete delivery package | Clean install, installed-payload identity, smoke journey, credits, known issues and support |
-| `shipment-ready` | Development outcome reached | Ready-check passed; nothing published automatically |
+| `shipment-ready` | Development outcome reached | Approved package/readiness review (Unity uses ready-check; Unreal uses its manual review); nothing published automatically |
 | `launch` | Publish and monitor | Authorized deployment, known-good artifact, incident readiness |
 | `live` | Operate and improve safely | Telemetry, support, patch, and postmortem loop |
 
@@ -24,7 +26,7 @@ Recommended sequence:
 1. `concept` → `preproduction` after concept greenlight.
 2. `preproduction` → `prototype` after foundation and design readiness.
 3. `prototype` → `vertical-slice` only when the prototype retires its stated risks.
-4. `vertical-slice` → `production` only when the slice supports a credible estimate and the user sees the required feature/content finish line; the approval saves its immutable baseline.
+4. `vertical-slice` → `production` only when the slice supports a credible estimate and the user sees the required feature/content finish line; preserve that approved baseline through the engine's state process.
 5. `production` → `alpha` at feature complete.
 6. `alpha` → `beta` at content complete and with test evidence.
 7. `beta` → `release-candidate` after compliance and platform checks.
@@ -33,4 +35,4 @@ Recommended sequence:
 10. `shipment-ready` → `launch` only through separately authorized begin-launch.
 11. `launch` → `complete` for offline/non-live projects after actual authorized customer-path verification for every chosen channel; live-service projects proceed to `live`, then `complete` after support review.
 
-Ship-ready, launch and live completion freshly recheck their release prerequisites and approvals; changes cannot bypass a failing ready-check through a later gate. Early-stage reopening suspends the previous slice baseline. A separately approved Windows channel change preserves prior game-development milestones and the candidate, but renews release/delivery approval.
+Ship-ready, launch and live completion freshly recheck their release prerequisites and approvals; changes cannot bypass a failing release requirement through a later gate. Early-stage reopening suspends the previous slice baseline. A separately approved Windows channel change preserves prior game-development milestones and the candidate, but renews release/delivery approval.

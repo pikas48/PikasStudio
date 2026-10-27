@@ -7,7 +7,11 @@ description: Convert approved game scope into epics, stories, estimates, milesto
 
 Keep the plan honest, evidence-based, and tied to a shippable scope.
 
-## Workflow
+## Engine route
+
+Identify the engine from the actual project descriptor (`.uproject` for Unreal, or Unity's project folders/version file). For **Unreal Engine**, read [references/unreal.md](references/unreal.md), complete the selected operation there, and skip the Unity workflow and its operation references below. For **Unity**, continue below. Resolve an ambiguous project identity before engine changes.
+
+## Unity workflow
 
 1. Read the current gate, scope, risks, budgets, and milestone from `production/studio-state.json`.
 2. Select `create-epics`, `create-stories`, `estimate`, `sprint-plan`, `sprint-status`, `milestone-review`, `risk-review`, `dependency-review`, `content-lock`, `retrospective`, or `tech-debt`.

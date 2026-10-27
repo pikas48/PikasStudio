@@ -7,7 +7,11 @@ description: Plan and execute game QA, automated tests, smoke and regression che
 
 Turn risk into reproducible evidence and actionable decisions.
 
-## Workflow
+## Engine route
+
+Identify the engine from the actual project descriptor (`.uproject` for Unreal, or Unity's project folders/version file). For **Unreal Engine**, read [references/unreal.md](references/unreal.md), complete the selected operation there, and skip the Unity workflow and its operation references below. For **Unity**, continue below. Resolve an ambiguous project identity before engine changes.
+
+## Unity workflow
 
 1. Select `qa-plan`, `test-setup`, `test-helpers`, `smoke-check`, `regression-suite`, `soak-test`, `test-evidence-review`, `test-flakiness`, `bug-report`, `bug-triage`, `playtest-report`, `team-qa`, `hardware-matrix`, `save-recovery`, or `platform-compliance`.
 2. Read [references/operations.md](references/operations.md).

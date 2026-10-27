@@ -1,5 +1,7 @@
 # Release operations
 
+This reference is the Unity branch. For Unreal Engine operations, use [unreal.md](unreal.md) instead.
+
 Release work separates artifact preparation, signing, submission, publication, customer-path verification, rollback, and support. A local build is not publication evidence.
 
 First aim for the shipment-ready milestone: repeat all relevant quality checks on the final release configuration, package it, verify a clean install and installed-file identity, and run ready-check. Only separately authorized begin-launch starts publication. Offline/non-live projects may stop at shipment-ready until delivery is requested; do not add live services to force completion.
