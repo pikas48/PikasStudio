@@ -1,6 +1,6 @@
 {
   "name": "codex-game-studio",
-  "version": "0.22.0",
+  "version": "0.24.0",
   "description": "A stage-gated Codex workflow for taking a game from concept through launch and live support.",
   "author": {
     "name": "Codex Game Studio Contributors"
@@ -18,7 +18,7 @@
   "interface": {
     "displayName": "Codex Game Studio",
     "shortDescription": "Ship a complete game with stage-gated workflows.",
-    "longDescription": "Plan, design, build, test, optimize, release, and operate Unity or Unreal Engine games with thirteen routed Codex skills, Unity automation, Unreal project records, and optional Unreal MCP guidance.",
+    "longDescription": "Plan, design, build, test, optimize, release, and operate a Windows game with thirteen routed Codex skills and independent Unity or Unreal progress, evidence, build/test and delivery workflows. Includes optional engine integration guidance.",
     "developerName": "Codex Game Studio Contributors",
     "category": "Productivity",
     "capabilities": [

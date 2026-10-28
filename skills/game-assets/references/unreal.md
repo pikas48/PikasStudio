@@ -1,6 +1,8 @@
 # Unreal Engine assets and provenance
 
-Read `production/asset-ledger.md`, `content-inventory.md`, `engine-setup.md`, and `docs/standards/unreal-engine.md`. Use the manual evidence process in `docs/studio-operations.md`; Unity package identity and ownership helpers do not apply.
+Read the installed `docs/unreal-governance.md` first. After explicit initialize/adopt, Unreal's `production/unreal-studio-state.json` and hash-checked history govern progress. Use `node tools/unreal/studio.mjs status` and `next`; Markdown is readable context. Damaged structured state requires recovery, never a Markdown fallback or reset. Use only Unreal's own `tools/unreal/` tools.
+
+Read `production/asset-ledger.md`, `content-inventory.md`, `engine-setup.md`, and `docs/standards/unreal-engine.md`. Use Unreal observations and source-bound ownership groups; Unity package identity and ownership helpers do not apply.
 
 - `art-bible`, `asset-spec`: define readability/style, purpose, naming, formats, variants, dimensions, import settings, dependencies, and acceptance for the actual Unreal project.
 - `asset-admission`, `license-audit`: record the actual source, version, license/proof location, restrictions, attribution, reviewed files/hashes, and admission decision in the ledger. Include plugins and non-art runtime payloads. Existing scope covers ordinary authored assets; ask for purchases, paid jobs, unclear rights, or new external scope.

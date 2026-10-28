@@ -1,0 +1,62 @@
+#requires -Version 5.1
+# Standalone clean-Windows file inspection. No Unreal, Node, SDK, installation,
+# game launch or save-file mutation is required. Existing output is preserved.
+[CmdletBinding()]
+param(
+ [Parameter(Mandatory)][string]$Manifest,
+ [Parameter(Mandatory)][string]$Artifact,
+ [Parameter(Mandatory)][string]$Install,
+ [Parameter(Mandatory)][string]$Source,
+ [Parameter(Mandatory)][string]$EntryPoint,
+ [Parameter(Mandatory)][string]$EnvironmentId,
+ [Parameter(Mandatory)][string]$UserData,
+ [Parameter(Mandatory)][string]$Out
+)
+$ErrorActionPreference='Stop'
+function Hash([string]$File){
+ $algorithm=[Security.Cryptography.SHA256]::Create();$stream=[IO.File]::OpenRead($File)
+ try{return ([BitConverter]::ToString($algorithm.ComputeHash($stream))).Replace('-','').ToLowerInvariant()}finally{$stream.Dispose();$algorithm.Dispose()}
+}
+function PhysicalFolder([string]$Value){
+ $full=[IO.Path]::GetFullPath($Value);$cursor=[IO.Path]::GetPathRoot($full)
+ foreach($part in $full.Substring($cursor.Length).Split([IO.Path]::DirectorySeparatorChar,[StringSplitOptions]::RemoveEmptyEntries)){
+  $cursor=Join-Path $cursor $part;$entry=Get-Item -LiteralPath $cursor -Force
+  if($entry.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Use a physical folder; linked ancestors are not accepted by this standalone collector.'}
+ }
+ if(-not (Test-Path -LiteralPath $full -PathType Container)){throw 'Select an existing physical directory.'}
+ return (Get-Item -LiteralPath $full).FullName.TrimEnd('\','/')
+}
+function Files([string]$Root){
+ $result=[Collections.Generic.List[object]]::new()
+ function Walk([string]$Directory){
+  foreach($entry in (Get-ChildItem -LiteralPath $Directory -Force)){
+   if($entry.Attributes -band [IO.FileAttributes]::ReparsePoint){throw 'Linked payloads are not accepted.'}
+   if($entry.PSIsContainer){Walk $entry.FullName}else{$result.Add(@{path=$entry.FullName.Substring($Root.Length+1).Replace('\','/');sha256=(Hash $entry.FullName);size=[long]$entry.Length})}
+  }
+ }
+ Walk $Root
+ return @($result.ToArray())
+}
+function Same($Actual,$Expected){
+ if(@($Actual).Count -ne @($Expected).Count){throw 'Payload file count differs from the selected delivery.'}
+ $seen=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+ foreach($file in $Actual){
+  if(-not $seen.Add($file.path)){throw 'Windows case-colliding paths.'}
+  $match=@($Expected | Where-Object {$_.path -ieq $file.path -and $_.sha256 -ceq $file.sha256 -and $_.size -eq $file.size})
+  if($match.Count -ne 1){throw 'Payload path/hash/size differs from the selected delivery.'}
+ }
+}
+$manifestData=Get-Content -Raw -LiteralPath $Manifest | ConvertFrom-Json
+if($manifestData.schema_version -ne 1 -or $manifestData.type -ne 'unreal-delivery'){throw 'Use the actual portable delivery manifest.'}
+$installedRoot=PhysicalFolder $Install;$sourceRoot=PhysicalFolder $Source
+if($installedRoot.Equals($sourceRoot,[StringComparison]::OrdinalIgnoreCase) -or $installedRoot.StartsWith($sourceRoot+'\',[StringComparison]::OrdinalIgnoreCase) -or $sourceRoot.StartsWith($installedRoot+'\',[StringComparison]::OrdinalIgnoreCase)){throw 'Installation must be physically separate from its source.'}
+if($manifestData.format -eq 'zip'){
+ if((Hash $Artifact) -ne $manifestData.artifact_sha256){throw 'Actual archive differs from the selected delivery.'}
+}elseif($manifestData.format -eq 'directory'){Same (Files (PhysicalFolder $Artifact)) $manifestData.files}else{throw 'Unsupported delivery format.'}
+$files=Files $installedRoot;Same $files $manifestData.files
+if(-not @($files | Where-Object {$_.path -ceq $EntryPoint -and $_.path -match '\.exe$'}).Count){throw 'Select the actual installed bootstrap executable.'}
+$report=[ordered]@{schema_version=1;type='unreal-installation';delivery_id=$manifestData.id;build_id=$manifestData.build_id;artifact_sha256=$manifestData.artifact_sha256;environment_id=$EnvironmentId;user_data_identity=$UserData;entry_point=$EntryPoint;requested_install_root=$installedRoot;candidate_physical_root=$sourceRoot;physical_root=$installedRoot;files=@($files);recorded_at=[DateTime]::UtcNow.ToString('o');note='File inspection only; prerequisite delivery and actual player behaviour need separate observed evidence.'}
+$output=[IO.Path]::GetFullPath($Out);$null=PhysicalFolder (Split-Path -Parent $output)
+$stream=[IO.FileStream]::new($output,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write)
+try{$writer=[IO.StreamWriter]::new($stream,[Text.UTF8Encoding]::new($false));try{$writer.Write(($report | ConvertTo-Json -Depth 8))}finally{$writer.Dispose()}}finally{$stream.Dispose()}
+Write-Output 'Retained installation inventory. No game was launched or readiness approved.'

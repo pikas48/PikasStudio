@@ -1,9 +1,18 @@
 # Production records
 
-PikasStudio uses the Markdown records in this folder for this Unreal project. Keep them current as work progresses; Codex should maintain the queue, decisions, risks, and evidence log rather than asking the beginner to operate technical forms. These records are not automatically parsed or certified by PikasStudio's Unity-only `tools/studio` CLI.
+Codex maintains these records for the beginner. After explicit initialization,
+`unreal-studio-state.json` and `unreal/history/` govern progress through the
+independent `tools/unreal/studio.mjs`. Run `status` and `next`; preserve history
+and use approved recovery if damaged. Markdown remains readable context and
+never overrides structured approvals or missing/failed checks.
 
-- `studio-state.md` — actual engine/project facts, current stage, active milestone, and user-approved transitions.
-- `work-queue.md` — small ready-to-do queue with dependencies and completion checks.
+The installer provides examples, not operational state or invented game facts.
+Codex prepares the real plan from `unreal-plan.example.json`. Engine tools and
+full input admissions come from the actual project PC, using their examples.
+Unchanged examples are rejected. See `../docs/unreal-governance.md`.
+
+- `studio-state.md` — readable project summary and historical transitions; structured state governs after initialization.
+- `work-queue.md` — readable planning context; maintain actual queued tasks through `set-tasks`.
 - `decision-log.md` — consequential choices and approvals.
 - `risk-register.md` — open risks, owners, mitigations, and review points.
 - `evidence-log.md` — real build, test, package, and human-play observations.
@@ -17,4 +26,6 @@ PikasStudio uses the Markdown records in this folder for this Unreal project. Ke
 - `save-compatibility.md` — save contract, supported upgrades, and recovery checks.
 - `release-readiness.md` and `live-ops-plan.md` — candidate delivery, approvals, support, and selected services.
 
-Record the actual Unreal version, target platforms, build configuration, plugin decisions, and verification outcome. Never use the Unity-specific `tools/studio` commands or treat Unity evidence schemas as Unreal validation. See `../docs/studio-operations.md` for the manual stage and approval process.
+Record actual Unreal/tool versions, target configuration, plugin decisions and
+observed outcomes. Keep original failures and rechecks, actual user approvals,
+and exact candidate/delivery identities. Unity tools and schemas do not apply.

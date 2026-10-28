@@ -2,6 +2,14 @@
 
 Use this guide only when Nwiro Integration Kit has been separately obtained and installed for this Unreal project. PikasStudio does not bundle, install, activate, purchase, or configure the plugin. Check the Nwiro setup guide for the current plugin version and engine compatibility before changing project plugins.
 
+Do not assume the intended Unreal 5.8 baseline and Nwiro are compatible. The
+vendor installation guide checked on 2026-10-27 listed 5.5/5.6/5.7, not 5.8.
+Recheck the current vendor/Fab support matrix on the project PC. If 5.8 is not
+supported, explain the real choice: an available compatible integration such
+as Epic's native route (`docs/unreal-mcp.md`), normal Editor/build tools, or a
+separately approved engine/plugin decision. Do not downgrade or buy a plugin
+automatically, and do not treat this dated observation as a preset latest version.
+
 Nwiro exposes Unreal Editor actions over MCP. Its current documentation uses the local endpoint `http://127.0.0.1:5353/mcp`; confirm the endpoint shown by your installed Nwiro version instead of assuming the default. The vendor describes the Integration Kit as a one-time purchase, with AI usage through your chosen provider/client or a supported local model. Third-party model, API, and asset-generation costs are separate. See [Nwiro Integration Kit documentation](https://docs.nwiro.ai/) and [billing FAQ](https://nwiro.ai/pricing).
 
 ## Setup
@@ -30,4 +38,4 @@ Nwiro exposes Unreal Editor actions over MCP. Its current documentation uses the
 - If the server disconnects, stop Editor writes and use normal Unreal Editor or UBT/UAT workflows until the connection is verified again.
 - Nwiro's plugin tools and Epic's native Unreal MCP are separate servers. Configure only the integration being used for a task to avoid duplicate/conflicting editor actions.
 
-For the latest [Nwiro installation and integration guide](https://docs.nwiro.ai/installation) and [Codex integration notes](https://docs.nwiro.ai/integration-kit/integrations), follow the docs matching your plugin version. For Codex MCP configuration, see [OpenAI's MCP setup guide](https://developers.openai.com/learn/docs-mcp). For Epic's separate native MCP, see [Unreal MCP documentation](https://dev.epicgames.com/documentation/unreal-engine/unreal-mcp-in-unreal-editor).
+For the latest [Nwiro installation and integration guide](https://docs.nwiro.ai/installation) and [Codex integration notes](https://docs.nwiro.ai/integration-kit/integrations), follow the docs matching your plugin version. For Codex MCP configuration, see [OpenAI's MCP setup guide](https://learn.chatgpt.com/docs/extend/mcp). For Epic's separate native MCP, read `docs/unreal-mcp.md` and its current official source.

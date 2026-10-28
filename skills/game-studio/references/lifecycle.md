@@ -1,10 +1,10 @@
 # Studio lifecycle and gates
 
-The project moves through these stages in order. The user may explicitly waive or reopen a gate, but the state file must record who made the decision, why, and what evidence supports it.
+The project moves through these stages in order. Reopening needs the actual decision and retained history. A user's new scope decision can change the finish line through the engine's approved plan-change path; do not bypass mandatory evidence by recording a waiver as a pass.
 
 Use the installed project's `production/definition-of-done.md` alongside this lifecycle. It turns the minimum gate evidence below into concrete exit criteria without pretending that a document alone proves the work.
 
-For Unreal projects, the lifecycle is used through the manual process in `docs/studio-operations.md`; the Unity state/evidence CLI does not validate these gates.
+For Unreal projects, use `docs/unreal-governance.md` and the independent `tools/unreal/studio.mjs`. Unity uses `tools/studio/studio.mjs`. Their records and engine adapters are separate.
 
 | Stage | Purpose | Minimum gate evidence |
 |---|---|---|
@@ -17,7 +17,7 @@ For Unreal projects, the lifecycle is used through the manual process in `docs/s
 | `beta` | Reach content complete | Content lock, localization/accessibility, regression, hardware evidence |
 | `release-candidate` | Verify the final release configuration | Same-candidate journey, engine-appropriate automated tests, performance, regression, accessibility, assets, hardware and conditional checks |
 | `ship-ready` | Verify a complete delivery package | Clean install, installed-payload identity, smoke journey, credits, known issues and support |
-| `shipment-ready` | Development outcome reached | Approved package/readiness review (Unity uses ready-check; Unreal uses its manual review); nothing published automatically |
+| `shipment-ready` | Development outcome reached | Current approved package/readiness review through the selected engine's ready-check; nothing published automatically |
 | `launch` | Publish and monitor | Authorized deployment, known-good artifact, incident readiness |
 | `live` | Operate and improve safely | Telemetry, support, patch, and postmortem loop |
 

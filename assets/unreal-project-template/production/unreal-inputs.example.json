@@ -1,0 +1,13 @@
+{
+  "example_only": true,
+  "schema_version": 1,
+  "enabled": false,
+  "engine_root": "C:/REPLACE_WITH_ACTUAL_ENGINE_ROOT",
+  "toolchain_mode": "native",
+  "target_receipt": {"scope": "project", "path": "Binaries/Win64/ACTUAL_GAME_SHIPPING_RECEIPT.target"},
+  "external_admissions": [],
+  "toolchain_inputs": [
+    {"id": "selected-compiler", "path": "C:/ACTUAL_SELECTED_COMPILER_INPUTS", "roles": ["compiler"]},
+    {"id": "selected-windows-sdk", "path": "C:/ACTUAL_SELECTED_WINDOWS_SDK", "roles": ["windows-sdk"]}
+  ]
+}

@@ -10,7 +10,42 @@ $package=Split-Path -Parent $PSScriptRoot
 $template=Join-Path $package 'assets/unreal-project-template'
 $skillsRoot=Join-Path $package 'skills'
 $root=[IO.Path]::TrimEndingDirectorySeparator((Resolve-Path -LiteralPath $ProjectPath).Path)
-if (-not (Get-ChildItem -LiteralPath $root -Filter '*.uproject' -File | Select-Object -First 1)) { throw 'Not an Unreal project: no .uproject descriptor found at the project root.' }
+if (-not (Test-Path -LiteralPath $root -PathType Container)) { throw 'Select the Unreal project directory, not the .uproject file.' }
+$descriptors=@(Get-ChildItem -LiteralPath $root -Filter '*.uproject' -File -Force)
+if ($descriptors.Count -ne 1) { throw 'Not an Unreal project root with exactly one .uproject; select the intended project directory.' }
+if ($descriptors[0].Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked .uproject descriptors are not supported.' }
+$descriptor=Get-Content -Raw -LiteralPath $descriptors[0].FullName | ConvertFrom-Json -AsHashtable
+if ($descriptor -isnot [System.Collections.IDictionary] -or ($descriptor.FileVersion -isnot [long] -and $descriptor.FileVersion -isnot [int]) -or $descriptor.FileVersion -lt 1) { throw 'Invalid Unreal project descriptor.' }
+if ((Test-Path -LiteralPath (Join-Path $root 'Assets') -PathType Container) -and (Test-Path -LiteralPath (Join-Path $root 'Packages/manifest.json') -PathType Leaf) -and (Test-Path -LiteralPath (Join-Path $root 'ProjectSettings/ProjectVersion.txt') -PathType Leaf)) { throw 'Ambiguous Unity/Unreal project identity; resolve the selected engine before installation.' }
+function Get-PhysicalDirectory([string]$Directory) {
+ $full=[IO.Path]::GetFullPath($Directory);$resolved=[IO.Path]::GetPathRoot($full)
+ foreach ($part in $full.Substring($resolved.Length).Split([IO.Path]::DirectorySeparatorChar,[StringSplitOptions]::RemoveEmptyEntries)) {
+  $resolved=Join-Path $resolved $part;$entry=Get-Item -LiteralPath $resolved -Force
+  if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+   $target=$entry.ResolveLinkTarget($true);if (-not $target) { throw 'Cannot safely resolve the selected directory.' };$resolved=$target.FullName
+  }
+ }
+ return [IO.Path]::TrimEndingDirectorySeparator($resolved)
+}
+$physicalPackage=Get-PhysicalDirectory $package
+$physicalProject=Get-PhysicalDirectory $root
+foreach ($relation in @(@($physicalProject,$physicalPackage),@($physicalPackage,$physicalProject))) {
+ $relative=[IO.Path]::GetRelativePath($relation[0],$relation[1])
+ if ($relative -eq '.' -or -not [IO.Path]::IsPathRooted($relative) -and $relative -ne '..' -and -not $relative.StartsWith('..'+[IO.Path]::DirectorySeparatorChar)) { throw 'Keep the PikasStudio template repository separate from the game project; source and destination must not overlap.' }
+}
+$package=$physicalPackage
+$template=Join-Path $package 'assets/unreal-project-template'
+$skillsRoot=Join-Path $package 'skills'
+foreach ($sourceRoot in @($template,$skillsRoot)) {
+ $cursor=$package
+ foreach ($part in ([IO.Path]::GetRelativePath($package,$sourceRoot)).Split([IO.Path]::DirectorySeparatorChar)) {
+  $cursor=Join-Path $cursor $part
+  $sourceEntry=Get-Item -LiteralPath $cursor -Force
+  if ($sourceEntry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Linked template sources are not supported; inspect the package before installation.' }
+ }
+ if (-not $sourceEntry.PSIsContainer) { throw 'Template sources must be directories.' }
+ if (@(Get-ChildItem -LiteralPath $sourceRoot -Recurse -Force -Attributes ReparsePoint).Count) { throw 'Linked template sources are not supported; inspect the package before installation.' }
+}
 function Get-SafePath([string]$Relative) {
  if ([IO.Path]::IsPathRooted($Relative)) { throw 'Use a project-relative destination.' }
  $dest=[IO.Path]::GetFullPath((Join-Path $root $Relative))
@@ -85,4 +120,4 @@ $version=(Get-Content -Raw -LiteralPath (Join-Path $package '.codex-plugin/plugi
 $manifestPath=Get-SafePath $manifestRel
 @{version=$version;installedAt=[DateTime]::UtcNow.ToString('o');installSkills=[bool]($InstallSkills -or $previous.installSkills);files=$files} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $manifestPath -Encoding utf8
 Write-Output "Installed Unreal guidance. User edits were preserved; incoming copies are under production/pikasstudio-install-conflicts/$run. Backups are under production/pikasstudio-install-backups/$run."
-Write-Output 'This starter provides guidance and records, not Unreal engine tooling or plugin installation.'
+Write-Output 'This starter provides records, optional roles and fact helpers. It does not install Unreal/plugins or supply automatic Unreal build/gate certification.'

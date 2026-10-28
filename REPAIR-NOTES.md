@@ -1,3 +1,137 @@
+# Version 0.24.0 — Independent Unreal workflow — 2026-10-28
+
+Continues the Unreal implementation begun in 0.23. Unity and Unreal remain
+separate engine choices. The installed Unreal tools import no Unity helpers;
+Unity template code, state and schemas are unchanged. See
+[UNREAL-PARITY.md](UNREAL-PARITY.md) for the capability matrix and honest limits.
+
+- Added explicit Unreal initialization/adoption, structured plan/state, revision
+  checks, hash-chained delta history and approved backed-up exact-head recovery.
+  Populated Markdown progress is preserved without certifying old results.
+  Installation/project opening does not create operational state.
+- Added stage-aware next-task selection, dependency validation, task-specific
+  completion evidence, approved scope/budget changes, preserved slice baselines,
+  affected-stage reopening and milestone approvals. Routine test/source mapping
+  changes do not ask for product approval. Identical current gate reviews retain
+  the existing approval and publication binding.
+- Added preplanned observations, retained immutable artifact copies, actual
+  source/candidate/definition/fixture binding, failed-attempt history and exact
+  matching rechecks. Stable bugs need fresh definition-bound verification;
+  blockers/critical issues cannot be accepted, and major exceptions are bounded
+  to an actual candidate/definition/expiry and do not waive mandatory failures.
+- Added managed native UBT, Editor Automation and UAT package adapters using
+  actual project-PC executable/DLL paths and retained tool help. Preserve raw
+  reports, command/stdout/stderr, timeouts/cancellation and interrupted attempts.
+  Lease/process recovery checks original process creation time, including PID
+  reuse after restart, without stopping unrelated processes.
+- Extended portable source snapshots to schema 2, with selected engine inputs,
+  effective Game plugins and registry, SDK/native tools and explicitly admitted
+  external roots. Native and installed prebuilt Blueprint paths are separate.
+  Custom build/cook dependencies still need actual review and admission; this
+  is not universal automatic dependency discovery.
+- Added actual target/version/Game/Win64/x64/Shipping and runtime-byte checks,
+  including Windows archive wrappers and renamed Blueprint executables. Added
+  feature/content, budget/hardware/language/accessibility/rights and complete
+  human-journey contracts. Build success cannot prove gameplay or enjoyment.
+- Added conditional save contracts and copied/synthetic fixture checks, online,
+  purchase/privacy and actual post-launch support observations. Offline games
+  require none of the unselected service systems. Support follows actual
+  customer verification on every selected channel.
+- Added optional approved signed-copy preparation and sealing: Windows trust,
+  publisher/timestamp, original PE image and unselected bytes are verified.
+  Actual signing remains a separately authorized operation; nothing buys a
+  certificate, signs or uploads automatically.
+- Added exact ZIP/directory delivery manifests, safe expanded-ZIP inspection,
+  independent installed-file identity and clean-Windows prerequisite evidence.
+  The portable collector runs with built-in Windows PowerShell 5.1 and no
+  Node/Unreal/SDK installation. It inspects files; actual first launch and play
+  remain separate observed checks. Internal helper policy is invocation-scoped;
+  no machine/user execution policy is changed.
+- Added a valid shipment-ready handover, separate current candidate/delivery/
+  channel publication permission and per-channel actual customer-path checks.
+  Later gates freshly recheck final prerequisites. Completion waits for a new
+  request. Multiple old releases' continuing duties still need explicit live
+  notes; no automatic multi-release obligation scheduler is claimed.
+- Updated all thirteen Unreal routes, project instructions, optional role
+  guidance, beginner quick start and future real-project rehearsal. The shared
+  session hook reads structured Unreal summaries when present, labels them
+  unverified and directs integrity checks; malformed/linked state never falls
+  back to old Markdown. It runs no engine and changes no project files.
+
+Verification: **92/92 fixture checks passed** (53 Unreal workflow, 12 Unreal
+facts, 27 installer/session-template checks). The final unchanged-approval and
+process-time refinements also passed their focused two-case rerun, including
+the entire simulated idea-to-shipment/customer path. Static validation passed:
+28 JSON, 41 JavaScript, 43 TOML, 23 PowerShell and 13 skill/YAML files; 61 relative
+Markdown links and whitespace checked. Optional role contracts/names checked
+(20 Unity, 21 Unreal); Unity's initial state remains valid and its template
+implementation is unchanged. Earlier 0.23's full regression also passed 186/186.
+
+All gameplay, engine and service reports in these tests are **simulated**.
+Built-in Windows helper checks inspect only disposable files/the test process.
+No actual installed-engine discovery, real Unreal build, game/player test,
+live MCP connection, commercial signing or publication was performed. Real
+engine/project testing remains deferred at the user's request. Changes are
+local; commits and pushes remain with the user.
+
+# Version 0.23.0 — Unreal parity foundation — 2026-10-27
+
+Unreal is a first-class idea-to-shipment requirement. This release begins that
+implementation; it does not claim that the Unity-equivalent governance,
+evidence, process runners or delivery safeguards are already ported. The
+detailed review and remaining implementation register are in
+[UNREAL-PARITY.md](UNREAL-PARITY.md).
+
+- Hardened Unreal installation: reject mixed engines, multiple/invalid/linked
+  descriptors, a descriptor selected instead of its containing directory,
+  physical source/game overlap and linked template sources, including roots
+  and in-package ancestors. Preserve separate physical package aliases,
+  existing user changes, backups, conflicts and inert previews.
+- Added a self-contained Unreal facts adapter for project inspection, portable
+  source snapshots/comparison and nested package inventories. Selected-engine
+  Build.version is distinct from descriptor association. Bounded inputs/outputs,
+  fresh retained files, declared local roots and conservative prebuilt-plugin
+  coverage are tested. Cache exclusions cannot hide authored Content merely
+  because a nearby file has a plugin extension. Unreviewed external roots are
+  refused; full engine/plugin resolution remains pending.
+- Added twenty-one optional studio/Unreal roles, project configuration and
+  inherited-permission/task boundaries. Delegation requires authorization;
+  the lead can do the same bounded work directly. Existing MCP settings and
+  customized roles survive adoption and updates, with incoming conflicts kept
+  for review. No agents were spawned for this template work.
+- Added an explicit idea-only entry in all thirteen skills, foundation-led
+  creation guidance and a direct-file prompt for users without installed skills.
+  Clarified queue IDs/stages, adoption and complete-state stopping, with no
+  mandatory live-service phase for offline games.
+- Added separate Epic-native MCP guidance, current Nwiro compatibility checks,
+  config preservation, discovery and runtime-exposure boundaries. Engine setup
+  records installed versus current canonical facts, source/date, compatibility
+  and actual connection identity; unknown latest/support is not a pass.
+- Strengthened cold-build/default verification, cook/runtime-content and
+  Editor/runtime dependency guidance, plus unknown-write retry behavior.
+  Added a deferred real-Unreal rehearsal covering both Blueprint and C++/hybrid
+  paths. Windows Shipping, clean prerequisites and human play remain required.
+
+Unity state/receipt schema 3 and all Unity engine/governance implementation
+files remain unchanged. Unreal fact reports are not stage/test/Shipping/legal
+certificates. Unreal's authoritative project state remains Markdown until the
+shared engine-neutral governance and Unreal-adapter port is implemented and
+verified; do not create Unity state for Unreal to bypass the engine boundary.
+
+Verification: **186/186 full regression checks passed**, followed by **36/36
+final installer/Unreal checks passed** after the last fixes and two added cases.
+No failures, skips or cancellations. The latter suite contains 24 template and
+12 Unreal-facts cases; the unchanged Unity suite contains 152 cases. Static
+checks passed for all 13 skills, 19 PowerShell scripts, 27 JavaScript modules,
+25 JSON files, 43 TOML files and 13 YAML files, including required role fields,
+unique names and the unchanged initial Unity state. Markdown relative links and
+whitespace checks also passed.
+
+All runtime verification used disposable fixtures. No actual game, local
+engine/toolchain discovery, live MCP connection, signing, publication, account,
+or user setting was used or changed. No commit or push was made; changes are
+local for the user's GitHub Desktop review.
+
 # Version 0.22.0 repairs — 2026-10-27
 
 - Unreal final release reviews now require an actual Win64 Game Shipping package.

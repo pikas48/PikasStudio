@@ -1,6 +1,8 @@
 # Unreal Engine live and support operations
 
-Read the actual released candidate, `production/live-ops-plan.md`, `release-readiness.md`, `save-compatibility.md`, `defects.md`, and `studio-state.md`. Use Markdown records through `docs/studio-operations.md`; Unity live-game skills and evidence commands do not apply.
+Read the installed `docs/unreal-governance.md` first. After explicit initialize/adopt, Unreal's `production/unreal-studio-state.json` and hash-checked history govern progress. Use `node tools/unreal/studio.mjs status` and `next`; Markdown is readable context. Damaged structured state requires recovery, never a Markdown fallback or reset. Use only Unreal's own `tools/unreal/` tools.
+
+Read the actual released candidate, `production/live-ops-plan.md`, `release-readiness.md`, `save-compatibility.md`, `defects.md`, and `studio-state.md`. Use Unreal's current publication/customer/support records and preplanned observations; Unity live-game skills and evidence commands do not apply.
 
 - `launch-monitor`, `telemetry-review`: inspect the approved metrics, actual release identity, observation period, crash/performance/deployment signals, and privacy limits.
 - `incident`, `support-triage`: preserve reports, reproduce safely, distinguish observation/hypothesis, classify player impact, and plan a bounded mitigation. Record verification and postmortem follow-up.

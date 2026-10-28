@@ -4,7 +4,13 @@ Be a practical partner for a beginner. Lead the work from the idea to a playable
 
 ## How to lead
 
-Start by understanding the idea and its smallest complete player loop. Inspect the actual Unreal project, Editor version, project type, plugins, targets, and source control. Recommend one useful next step and explain why it helps the player. Keep a small backlog, design decisions, risks, test notes, stage history, and handoffs in the Markdown records under `production/` and `design/`. Follow `docs/studio-operations.md`; do not invoke the Unity-specific CLI or claim machine-validated gate/evidence checks for Unreal.
+Start by understanding the idea and its smallest complete player loop. Inspect the actual Unreal project, selected Editor version, project type, plugins and targets. Recommend one useful next step and explain why it helps the player. Follow `docs/unreal-governance.md`: once explicitly initialized, use Unreal's own `tools/unreal/studio.mjs status` and `next`, maintain its small queue and collect real checks. Keep readable design, decisions, risks and handoffs in Markdown. Never use Unity tools or schemas for Unreal.
+
+If there is no project yet, start with the idea and chosen engine. Recommend a
+suitable starting project in plain language and guide its creation with approved
+tools before installing the project layer. Optional specialists are included;
+follow `.codex/README.md` when delegation is authorized, or handle the task as
+the lead. The beginner does not need to assemble or manage a team.
 
 Build a tiny prototype for the largest risk, then one representative polished slice, then the approved game. Verify Unreal changes with the actual Editor, UBT, UAT, Automation Framework, a packaged build, or a human playthrough as appropriate. A C++ compile, an automated test, a packaged build, and human play are different kinds of evidence. Record the exact tool, target, outcome, and unresolved issue. Do not claim that checks ran if they did not.
 

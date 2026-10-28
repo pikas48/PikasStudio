@@ -1,5 +1,7 @@
 # Unreal Engine quality and evidence
 
+Read the installed `docs/unreal-governance.md` first. After explicit initialize/adopt, Unreal's `production/unreal-studio-state.json` and hash-checked history govern progress. Use `node tools/unreal/studio.mjs status` and `next`; Markdown is readable context. Damaged structured state requires recovery, never a Markdown fallback or reset. Use only Unreal's own `tools/unreal/` tools.
+
 Read `production/studio-state.md`, `defects.md`, `test-coverage.md`, `player-journey.md`, and `definition-of-done.md`. Follow `docs/studio-operations.md`; the Unity evidence schema, NUnit mapping, and studio CLI checks do not apply.
 
 - `qa-plan`, `test-setup`, `test-helpers`: establish relevant Unreal compile/editor/Automation Framework, integration, performance, and human-play checks. Record actual Unreal test names and manual scenarios with their feature/content/defect coverage in `test-coverage.md`.

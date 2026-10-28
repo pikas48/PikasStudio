@@ -98,7 +98,31 @@ test('Unreal preview is inert; installation supplies complete specialist routes 
   }
   assert.ok(!fs.existsSync(path.join(root, 'tools/unity')));
   assert.ok(!fs.existsSync(path.join(root, 'production/studio-state.json')));
+  assert.equal(fs.readdirSync(path.join(root, '.codex/agents')).length, 21);
+  for (const role of ['unreal-lead', 'unreal-blueprints', 'unreal-build', 'unreal-test', 'unreal-assets-streaming', 'producer', 'release-manager']) {
+    assert.ok(manifest.files[`.codex/agents/${role}.toml`], role);
+  }
+  assert.equal(read(root, '.codex/config.toml'), read(repo, 'assets/unreal-project-template/.codex/config.toml'));
   assert.match(hook(root), /Unreal state \(manual Markdown\)/);
+});
+
+test('Unreal adoption and updates preserve existing Codex connections and customized roles', () => {
+  const root = fixture();
+  const config = '[mcp_servers.simulated_fixture]\nurl = "http://127.0.0.1:9999/mcp"\n';
+  const role = 'name = "unreal_lead"\ndescription = "SIMULATED custom role"\ndeveloper_instructions = "SIMULATED existing instructions"\n';
+  put(root, '.codex/config.toml', config);
+  put(root, '.codex/agents/unreal-lead.toml', role);
+  success(install(root));
+  success(install(root));
+  assert.equal(read(root, '.codex/config.toml'), config);
+  assert.equal(read(root, '.codex/agents/unreal-lead.toml'), role);
+  const files = Object.keys(snapshot(root));
+  for (const relative of ['.codex/config.toml', '.codex/agents/unreal-lead.toml']) {
+    const incoming = files.filter(file => file.startsWith('production/pikasstudio-install-conflicts/') && file.endsWith('/' + relative));
+    assert.equal(incoming.length, 2, relative);
+    for (const file of incoming) assert.equal(read(root, file), read(repo, 'assets/unreal-project-template/' + relative));
+  }
+  assert.ok(fs.statSync(path.join(root, '.codex/agents/unreal-blueprints.toml')).isFile());
 });
 
 test('Unreal updates preserve user state, back up originals, and retain installed skills', () => {
@@ -258,6 +282,36 @@ test('session context refuses linked state folders', () => {
   const context = hook(root);
   assert.match(context, /linked studio state is not loaded/);
   assert.doesNotMatch(context, /DO-NOT-LOAD-EXTERNAL/);
+});
+
+test('session context prefers Unreal structured state and remains read-only', () => {
+  const root = fixture();
+  put(root, 'production/studio-state.md', '- Current stage: WRONG-OLD-STAGE');
+  put(root, 'production/unreal-studio-state.json', { schema_version: 1, engine: 'Unreal', revision: 7, stage: 'alpha', candidate: 'fixture-candidate', tasks: [{status: 'done'}, {status: 'ready'}], defects: [{status: 'open'}] });
+  const before = snapshot(root), context = hook(root);
+  assert.match(context, /Unreal state \(unverified summary\): stage=alpha, revision=7, candidate=fixture-candidate, unfinished_tasks=1, unresolved_defects=1/);
+  assert.match(context, /journal integrity/); assert.doesNotMatch(context, /WRONG-OLD-STAGE/);
+  assert.deepEqual(snapshot(root), before);
+});
+
+test('damaged or wrong-engine Unreal structured state never falls back to Markdown', () => {
+  const root = fixture(); put(root, 'production/studio-state.md', '- Current stage: WRONG-FALLBACK');
+  for (const value of ['broken JSON', {schema_version: 1, engine: 'Unity', revision: 1, stage: 'alpha'}, {schema_version: 1, engine: 'Unreal', revision: -1, stage: 'complete'}]) {
+    put(root, 'production/unreal-studio-state.json', value);
+    const before = snapshot(root), context = hook(root);
+    assert.match(context, /could not be read/); assert.match(context, /unreal-studio-state\.json/);
+    assert.doesNotMatch(context, /WRONG-FALLBACK/); assert.deepEqual(snapshot(root), before);
+  }
+});
+
+test('linked Unreal structured state is rejected without a Markdown fallback', () => {
+  const root = fixture(), outside = fixture();
+  put(outside, 'state.json', {schema_version: 1, engine: 'Unreal', revision: 1, stage: 'complete'});
+  put(root, 'production/studio-state.md', '- Current stage: WRONG-FALLBACK');
+  const link = path.join(root, 'production/unreal-studio-state.json');
+  fs.symlinkSync(outside, link, process.platform === 'win32' ? 'junction' : 'dir');
+  try { assert.match(hook(root), /linked studio state/); assert.doesNotMatch(hook(root), /WRONG-FALLBACK/); }
+  finally { fs.unlinkSync(link); }
 });
 
 test('configured hook command resolves plugin paths containing spaces through the native shell', () => {

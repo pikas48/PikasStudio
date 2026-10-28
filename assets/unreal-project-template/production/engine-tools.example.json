@@ -1,0 +1,15 @@
+{
+  "example_only": true,
+  "schema_version": 1,
+  "engine_root": "C:/REPLACE_WITH_ACTUAL_ENGINE_ROOT",
+  "tools": {
+    "compile": {"executable": "C:/ACTUAL_NATIVE_DOTNET_HOST.exe", "prefix": ["C:/ACTUAL_ENGINE/Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll"], "help_artifact": "production/runs/actual-setup/ubt-help.log"},
+    "package": {"executable": "C:/ACTUAL_NATIVE_DOTNET_HOST.exe", "prefix": ["C:/ACTUAL_ENGINE/Engine/Binaries/DotNET/AutomationTool/AutomationTool.dll"], "help_artifact": "production/runs/actual-setup/uat-help.log"},
+    "automation": {"executable": "C:/ACTUAL_ENGINE/Engine/Binaries/Win64/UnrealEditor-Cmd.exe", "prefix": [], "help_artifact": "production/runs/actual-setup/editor-help.log"}
+  },
+  "receipts": {
+    "ActualEditorTarget:Development": {"scope": "project", "path": "Binaries/Win64/ACTUAL_EDITOR_RECEIPT.target"},
+    "ActualGameTarget:Development": {"scope": "project", "path": "Binaries/Win64/ACTUAL_DEVELOPMENT_RECEIPT.target"},
+    "ActualGameTarget:Shipping": {"scope": "project", "path": "Binaries/Win64/ACTUAL_SHIPPING_RECEIPT.target"}
+  }
+}

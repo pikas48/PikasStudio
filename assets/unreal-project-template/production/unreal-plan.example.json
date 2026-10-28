@@ -1,0 +1,33 @@
+{
+  "example_only": true,
+  "schema_version": 1,
+  "engine": "Unreal",
+  "project_name": "Replace with the actual game",
+  "engine_version": "Record the actual selected engine version",
+  "profile": {
+    "platform": "Win64",
+    "project_type": "blueprint",
+    "languages": ["en"],
+    "channels": ["direct"],
+    "saves": false,
+    "online": false,
+    "purchases": false,
+    "telemetry": false,
+    "signing": false,
+    "live_service": false
+  },
+  "target": {
+    "name": "ActualGameTarget",
+    "editor_target": "ActualEditorTarget",
+    "platform": "Win64",
+    "type": "Game",
+    "configuration": "Shipping",
+    "maps": ["/Game/Maps/Main"],
+    "cultures": ["en"]
+  },
+  "budgets": {"frame_time_ms": 16.67, "memory_mb": 2048, "loading_seconds": 10, "build_size_mb": 4096},
+  "features": [{"id": "core-loop", "required": true, "paths": ["Content/Blueprints/ActualPlayer.uasset"], "acceptance": [{"id": "complete-loop", "description": "Replace with the actual complete player behaviour"}]}],
+  "content": [{"id": "main-map", "required": true, "paths": ["Content/Maps/Main.umap"], "acceptance": [{"id": "play-main-map", "description": "Replace with actual selected content and player outcome"}]}],
+  "tests": [{"name": "ActualProject.ActualTestName", "covers": ["complete-loop"], "inputs": []}],
+  "hardware": [{"id": "minimum-pc", "roles": ["minimum", "recommended"], "os": "Actual supported Windows version", "cpu": "Actual selected CPU", "gpu": "Actual selected GPU", "memory": "Actual selected RAM", "resolution": "Actual selected resolution", "settings": "Actual selected graphics settings", "input": "Actual selected input devices"}]
+}

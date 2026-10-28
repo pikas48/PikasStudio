@@ -1,6 +1,8 @@
 # Unreal Engine optimization
 
-Read `production/performance-baselines.md`, `engine-setup.md`, `build-targets.md`, and `studio-state.md`. Use the manual evidence process in `docs/studio-operations.md`; Unity profiling scripts and receipt commands do not apply.
+Read the installed `docs/unreal-governance.md` first. After explicit initialize/adopt, Unreal's `production/unreal-studio-state.json` and hash-checked history govern progress. Use `node tools/unreal/studio.mjs status` and `next`; Markdown is readable context. Damaged structured state requires recovery, never a Markdown fallback or reset. Use only Unreal's own `tools/unreal/` tools.
+
+Read `production/performance-baselines.md`, `engine-setup.md`, `build-targets.md`, and `studio-state.md`. Use preplanned Unreal observations and actual measurements; Unity profiling scripts and receipt commands do not apply.
 
 - `perf-profile`, `memory-budget`, `loading-budget`, `build-size`: identify the actual Unreal target/candidate, scenario, hardware/settings, metric/budget, and reproducible capture method. Use Unreal profiling/cook/package data suitable for the task (such as Unreal Insights or platform captures).
 - `visual-diagnosis`: collect consistent captures and relevant render/settings context before forming a bounded hypothesis.

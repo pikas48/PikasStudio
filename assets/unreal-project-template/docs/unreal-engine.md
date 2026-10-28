@@ -12,7 +12,7 @@ Use the project's installed engine tools. UBT compiles C++ targets, UAT drives a
 
 ## Final Windows release checks
 
-These are required manual checks for release-candidate, ship-ready, and shipment-ready reviews. Record the results in `production/build-targets.md`, `release-readiness.md`, and `evidence-log.md`.
+These are required actual checks for release-candidate, ship-ready, and shipment-ready reviews. Follow `docs/unreal-governance.md` to retain structured observations and managed runs, with readable details in `production/build-targets.md`, `release-readiness.md`, and `evidence-log.md`. Templates and file inventories alone never establish a passing player check.
 
 - Use the actual game's **Win64 Game target in Shipping configuration** for final delivery. Record the target, effective packaging configuration, engine version, source/content identity, cook settings, and final file inventory/hashes. Development, Debug, DebugGame, Test, and Editor outputs do not satisfy final-package approval. An intentionally delivered development preview stays labelled as a preview; it does not pass these shipment-readiness checks.
 - Keep Editor/Development compilation and automation results with their actual target, configuration, source identity, and coverage. They remain useful checks of the corresponding source; do not describe them as tests executed in the Shipping player. Perform the relevant packaged-player, performance, install, and human-journey checks on the actual final Shipping candidate. After signing or changing its bytes/settings, repeat affected checks on the resulting candidate.

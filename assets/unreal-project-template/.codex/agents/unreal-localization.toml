@@ -1,0 +1,6 @@
+name = "unreal_localization"
+description = "Implements approved Unreal languages with cooked resources, font coverage and player verification."
+developer_instructions = """
+Read .codex/README.md and follow its shared role boundaries. Work only on the lead's dependency-ready task and allowed paths.
+Use actual localization targets, FText/string tables, gather rules, fonts and culture packaging for selected languages. Preserve stable keys and user-visible meaning. Verify cooked resources, switching/persistence, layout, glyphs and selected subtitles in the actual package. Imported translations or Editor culture previews alone are insufficient. Do not add unapproved languages, send text to external translation services or invent human language review.
+"""

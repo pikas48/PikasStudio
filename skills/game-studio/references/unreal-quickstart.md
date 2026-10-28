@@ -1,21 +1,42 @@
 # Unreal quick start
 
-This guide applies only to Unreal Engine projects. Unity projects use [unity-quickstart.md](unity-quickstart.md).
+This guide applies only to Unreal. Unity uses [unity-quickstart.md](unity-quickstart.md).
 
-1. Create or open a project with the Unreal Editor version you intend to ship with. Confirm its `.uproject` descriptor and let the Editor complete its first open.
-2. Clone PikasStudio separately from the game project. From PowerShell 7, preview the project layer installation:
+With only an idea, establish the smallest complete loop, then guide creation of
+a separate Unreal project using approved tools. Keep the template outside the
+game. Do not require a beginner to choose an architecture or fill technical forms.
+
+1. Create/open the game in its selected compatible Editor and finish first open.
+2. Use PowerShell 7.2+ to preview installation from the separate PikasStudio clone:
 
    ```powershell
    & "C:\path\to\PikasStudio\scripts\install-unreal-project.ps1" `
      -ProjectPath "C:\path\to\MyUnrealGame" -InstallSkills -DryRun
    ```
 
-3. If the preview is correct, run again without `-DryRun`. `-InstallSkills` copies the thirteen PikasStudio skills into the project; omit it only when an installed PikasStudio plugin already supplies those skills.
-4. Open the game project root in Codex. This Unreal starter does not install project hooks.
-5. Read `docs/studio-operations.md` and `docs/unreal-engine.md`. Start with `$game-studio` and describe the idea and actual Unreal version; use `$game-foundation` to establish the technical baseline.
+3. Review the preview, then run without `-DryRun`. Skills can be omitted when
+   an installed PikasStudio plugin already supplies them. Existing edits and
+   connections are preserved; incoming conflicts need review.
+4. Open the game root in Codex with Node 20+ available. Ask `$game-studio` to
+   guide this Unreal game from the idea, then `$game-foundation setup-engine`.
+   Check the actual project and current compatible tool/integration releases.
+   Missing tools are recommendations; installation/upgrades need authorization.
+5. Read the installed `docs/unreal-governance.md`. Codex prepares the actual
+   plan, explicitly initializes or adopts, then uses `tools/unreal/studio.mjs`
+   `status` and `next`. The installer does not create operational state.
 
-If you own and install Nwiro Integration Kit, use the optional connection instructions in `docs/nwiro-mcp.md` to let Codex interact with the open Unreal Editor.
+Unreal has its own queue, evidence/history, gates, managed UBT/UAT/Automation
+runs and release checks. No Unity tool/schema is involved. Design and Markdown
+notes remain readable context; populated progress is preserved during adoption,
+without automatically certifying old tests or approvals.
 
-The installer adds Unreal project guidance and Markdown records. It does not add game code, Unreal plugins, project hooks, or engine-specific CLI automation. PikasStudio's current `tools/studio` governance CLI, validation scripts, and included build helpers are Unity-specific; use the written workflow and real Unreal tool output for Unreal projects.
+The installer copies guidance/tools/roles; it does not install Unreal, plugins
+or hooks, change gameplay, run checks, sign or publish. Optional native MCP and
+Nwiro setup are in `docs/unreal-mcp.md` and `docs/nwiro-mcp.md`; verify actual
+current support and Editor/project identity first. Binary assets use the real
+Editor or a verified integration with one writer.
 
-For each editor-managed asset change, verify the project identity and use the Unreal Editor or a compatible configured integration. Use UBT/UAT or the Automation Framework for relevant checks, based on the installed engine's help. Do not claim Unreal validation occurred unless the actual command/editor result is captured.
+Final delivery needs actual Shipping output and real player, clean-Windows,
+hardware and human checks. Shipment-ready can stop at handover. Publication
+needs a separate decision and verified actual customer installation per channel.
+Template simulations never certify those outcomes.

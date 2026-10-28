@@ -1,6 +1,10 @@
 # Definition of done
 
-Codex maintains these exit checks from the approved game scope. Tailor them to the real project and record evidence in `evidence-log.md`. A check is not passed merely because its document exists. Unreal projects use these as manual criteria; no PikasStudio CLI automatically certifies them.
+Codex tailors these exit checks to the real game's approved plan. Record actual
+checks through Unreal's independent `tools/unreal/studio.mjs` workflow and retain
+readable notes in `evidence-log.md`. A document, passing inventory or structured
+receipt cannot replace actual engine/player/human observations. See
+`docs/unreal-governance.md`; mandatory checks and user approval are separate.
 
 | Stage / milestone | Required result | Evidence to review | Status / notes |
 |---|---|---|---|
@@ -13,8 +17,13 @@ Codex maintains these exit checks from the approved game scope. Tailor them to t
 | Beta | Required content is present and the game is in final regression/polish | Content inventory, regression, accessibility, language and hardware checks as selected | |
 | Release candidate | A Win64 Game **Shipping** candidate meets release requirements | Effective configuration, candidate hashes, Shipping-player checks, clean-Windows prerequisite/first-launch evidence, separately labelled source-bound Editor/automation results, regression, performance and compliance evidence | |
 | Ship ready | The final Shipping deliverable installs and runs on clean Windows for its intended players | Verified prerequisite delivery on an approved clean baseline, installed-file identity, actual Shipping start-to-ending-to-exit human playthrough, credits and known issues | |
-| Shipment ready | User has reviewed the shipment-ready result | Gate review plus explicit user approval recorded in `studio-state.md` | |
+| Shipment ready | User has reviewed the shipment-ready result | Current ready-check plus explicit approval in Unreal structured state/history | |
 | Launch / live | Separately authorized publication and support work is complete | Selected-channel deployment/download, monitoring and support evidence | |
+| Complete | The approved release/customer path is verified; selected support duties are finished | Exact released candidate/channels, actual customer installation, known issues and support handover | |
+
+Offline games proceed from authorized launch to complete without a mandatory
+live-service phase. At complete, wait for a new user request. At shipment-ready,
+handover without publication is a valid stopping point.
 
 Change the affected checks when approved scope, engine, target platform, plugin, candidate, or critical content changes. Preserve previous results and record why a check was reopened.
 

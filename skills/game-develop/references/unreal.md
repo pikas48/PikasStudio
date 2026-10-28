@@ -1,6 +1,8 @@
 # Unreal Engine development
 
-Read `production/studio-state.md`, `work-queue.md`, `feature-traceability.md`, the selected story/specification, and `docs/architecture/technical-design.md`. Use `docs/studio-operations.md` and Markdown evidence; Unity receipts/helpers do not apply.
+Read the installed `docs/unreal-governance.md` first. After explicit initialize/adopt, Unreal's `production/unreal-studio-state.json` and hash-checked history govern progress. Use `node tools/unreal/studio.mjs status` and `next`; Markdown is readable context. Damaged structured state requires recovery, never a Markdown fallback or reset. Use only Unreal's own `tools/unreal/` tools.
+
+Read `production/studio-state.md`, `work-queue.md`, `feature-traceability.md`, the selected story/specification, and `docs/architecture/technical-design.md`. Use Unreal's structured queue and observations, keeping Markdown as context; Unity receipts/helpers do not apply.
 
 - `story-readiness`: check approved player behavior, bounded systems/assets, dependencies, acceptance criteria, and a verification plan.
 - `dev-story`: implement the smallest complete change within the actual Unreal Source/Content/Config conventions. Use the Editor or verified Nwiro/native MCP tools for binary assets and inspect the actual project identity before writes.

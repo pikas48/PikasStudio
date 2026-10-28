@@ -1,8 +1,8 @@
 # PikasStudio
 
-PikasStudio is a reusable Codex workflow for taking a Unity or Unreal Engine game from an initial idea to a supported Windows release. It packages thirteen discoverable skills instead of exposing dozens of narrow commands at once. Unity includes build, test, evidence, and gate automation; Unreal Engine has an installable starter with engine-specific workflows and manual project records.
+PikasStudio is a reusable Codex workflow for taking a Unity or Unreal Engine game from an initial idea to a supported Windows release. It packages thirteen discoverable skills. Each engine has its own installable workflow, progress tracking, build/test tools, evidence and milestone checks. Codex guides the order and handles routine coding choices for a beginner.
 
-Version 0.22.0. This is a portable workflow template, not a prebuilt game. It guides a beginner from an idea to a Windows 64-bit game ready to deliver; publication is a separate authorized operation. Template checks do not replace real engine, player, device, or human playtest evidence.
+Version 0.24.0. Unity and Unreal are separate engine choices; neither installed workflow needs the other. This is a template, not a prebuilt game. Unreal now includes its own governed idea-to-shipment path and native process adapters. Real-engine rehearsal is still deferred: isolated tests cannot prove an actual game builds or plays. See [UNREAL-PARITY.md](UNREAL-PARITY.md) for capabilities and remaining limits. Publication always needs separate authorization.
 
 ## Download and work from multiple PCs
 
@@ -20,7 +20,7 @@ Changes made inside an installed game project do not automatically update this t
 
 ## Skills
 
-Version 0.22.0 requires Win64 Shipping packages and clean-Windows runtime prerequisite verification in Unreal's manual release workflow, with Editor/Development evidence labelled separately. Earlier releases added shared project-boundary checks, physical installation verification, and explicit Unreal routes for all thirteen skills. The Unreal starter includes optional Nwiro Integration Kit connection guidance. Codex maintains the records and explains real decisions; see [REPAIR-NOTES.md](REPAIR-NOTES.md) and the installed operations/evidence contracts.
+The thirteen skills route to the selected engine's own instructions. Unreal 0.24 adds structured progress and recoverable history, a dependency-aware queue, observed checks and bug rechecks, UBT/UAT/Automation runners, optional signed-copy verification, delivery/installation checks and separately authorized customer-path completion. Codex maintains the records and explains real decisions; see [REPAIR-NOTES.md](REPAIR-NOTES.md).
 
 - `$game-studio` — onboarding, state, stage gates, routing, and project adoption
 - `$game-vision` — concept, audience, scope, commercial model, and market fit
@@ -116,7 +116,18 @@ Run the installer with `-Mode Update -DryRun`. Then invoke `$game-studio` with t
 
 ## Unreal Engine project: Windows quick start
 
-The Unreal starter is guidance, reusable skills, and Markdown project records for projects using Unreal Engine, with 5.8 as the intended baseline. Confirm the actual version from the installed Editor and project descriptor. It does not install Unreal Engine, plugins, project hooks, or Unreal-specific build automation. It includes setup guidance for Epic's native Unreal MCP and the third-party Nwiro Integration Kit. All thirteen skills route to Unreal-specific instructions. Unreal projects use the manual process in `docs/studio-operations.md`; the `tools/studio` state/evidence CLI and `tools/unity/` scripts remain Unity-specific.
+The Unreal layer includes its own `tools/unreal/` progress, evidence, build/test and release tools, Markdown design/context records and twenty-one optional specialist roles. Confirm the actual selected engine and current compatibility; descriptor association is not an installed-version observation. Setup guides cover native MCP and Nwiro. Neither integration is mandatory. The installer does not install engines, plugins or hooks, run a game, initialize operational state, or publish anything.
+
+With only an idea, open this template in Codex, say you want an Unreal game and
+describe the player experience. `$game-studio` can establish the smallest loop
+and `$game-foundation` can guide project creation. Install the project layer
+only after that separate Unreal project exists; opening this repository alone
+does not install anything into a game.
+
+If those skills are not installed in Codex yet, use this prompt from the template
+folder instead: “Read `skills/game-studio/SKILL.md` and its Unreal route. Help me
+start an Unreal game from this idea: [idea]. Guide the project creation first;
+keep the template separate from the game.”
 
 1. Create or open your Unreal project with its intended Editor version and finish the first Editor open.
 2. Preview the PikasStudio starter installation from PowerShell 7.2+:
@@ -127,21 +138,38 @@ The Unreal starter is guidance, reusable skills, and Markdown project records fo
    ```
 
 3. If the preview is right, run without `-DryRun`. `-InstallSkills` places the thirteen skills in `.agents/skills/`; omit it only when an installed PikasStudio plugin already supplies them. User edits are preserved in the project; incoming changed templates are copied to a conflict folder.
-4. Open the game project root in Codex. Read `docs/studio-operations.md` and `docs/unreal-engine.md`, then use `$game-studio` to start or adopt the game and `$game-foundation` to establish its Unreal-specific technical baseline.
+4. Open the game project root in Codex with Node.js 20+ available. Read `docs/unreal-governance.md` and use this prompt:
 
-The starter includes manual project records under `design/` and `production/` for state, work queue, engine setup, decisions, risks, targets, and evidence. Codex maintains these Markdown files. Use the installed Unreal Editor, UBT, UAT, and Automation Framework to verify actual changes. Record the real command and result. Do not use the Unity-specific state/evidence CLI as Unreal validation.
+   ```text
+   Use $game-studio to start this Unreal game from this idea: [idea].
+   Guide me through the work in the right order and make routine coding choices.
+   Use Unreal's own tools/unreal workflow. Run $game-foundation setup-engine,
+   checking the actual project and latest compatible engine/tools/MCP information.
+   Suggest missing tools; ask before installing or upgrading them.
+   Keep explanations simple. Prepare the real plan and initialize or adopt
+   explicitly; do not treat sample files or old notes as verified game evidence.
+   ```
+
+After explicit initialization, `production/unreal-studio-state.json` and its hash-checked history govern Unreal progress. Markdown keeps the readable design, setup, decisions and context. Codex runs `tools/unreal/studio.mjs status` and `next`, maintains the plan/queue and collects actual checks. UBT/UAT/Automation runs preserve real commands, raw results and source identities. Unreal never uses Unity's `tools/studio` or `tools/unity` scripts.
+
+The installed `.codex/README.md` explains optional role use, inherited permissions
+and the main-agent fallback. Role files do not authorize automatic delegation.
+Existing Codex/MCP settings are preserved as user changes or conflicts during
+installation and update; review incoming configuration instead of overwriting it.
+
+Final Unreal reviews require actual Win64 Game Shipping output, declared engine/plugin/toolchain input coverage, real player/hardware/human checks and verified clean-Windows prerequisites. ZIP/directory delivery and separate installed files must match the selected candidate. The clean-PC inventory collector uses built-in Windows PowerShell, without installing Unreal/Node/SDKs there. Optional signing verifies a separate copy; it never signs automatically. Shipment-ready can end with a handover. Publication and every selected channel's customer download are separate steps.
 
 If you install Nwiro Integration Kit separately, follow `docs/nwiro-mcp.md` to connect its Editor tools to Codex. The PikasStudio installer only copies setup guidance; it never installs or configures the third-party plugin.
 
 ## Template validation
 
-The template tests check isolated fixtures, including both installers and session context. The state validator and governance suite apply to the Unity starter. Unreal projects use the manual records and real Unreal tool results described in their installed `docs/studio-operations.md`.
+The template tests use isolated projects and simulated tools, including both installers, session context and each engine's independent progress/evidence implementation. The command below validates Unity's seeded state; Unreal operational state is created only in an actual chosen project through its explicit initialization.
 
 From the plugin directory:
 
 ```powershell
 node scripts/validate-studio-state.mjs assets/unity-project-template/production/studio-state.json
-node --test scripts/test-studio.mjs scripts/test-template.mjs
+node --test scripts/test-studio.mjs scripts/test-template.mjs scripts/test-unreal-facts.mjs scripts/test-unreal-studio.mjs
 ```
 
-The regression suites use isolated mock projects/tools, not this PC's engine installations or a live Nwiro connection. Real-project testing is deferred until the user decides to begin it; the Unity starter's `docs/rehearsal.md` keeps its future procedure ready, and `docs/evidence-format.md` defines Unity receipts. For v1/v2 Unity projects, update with conflict review, then explicitly migrate; the original state is backed up and legacy gates are not automatically certified.
+The regression suites use isolated mock projects/tools, not this PC's engine installations or a live Nwiro connection. Real-project testing is deferred until the user decides to begin it; each engine starter has a `docs/rehearsal.md` for that future work. `docs/evidence-format.md` defines Unity receipts only. For v1/v2 Unity projects, update with conflict review, then explicitly migrate; the original state is backed up and legacy gates are not automatically certified.

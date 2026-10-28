@@ -1,6 +1,10 @@
 # Studio state — Unreal Engine project
 
-Codex maintains this summary from the project and the append-only decisions/evidence below. It is a human-readable tracker, not a machine-validated gate file.
+Codex maintains this readable summary. After explicit initialization, use
+`unreal-studio-state.json` and `tools/unreal/studio.mjs status` / `next` as the
+authority. This Markdown never overrides structured history or verifies a gate.
+Before initialization it is context for a deliberate start/adoption; preserve
+populated progress. See `docs/unreal-governance.md`.
 
 ## Project facts
 

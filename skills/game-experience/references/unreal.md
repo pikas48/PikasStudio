@@ -1,6 +1,8 @@
 # Unreal Engine player experience
 
-Read the approved vision/design, `production/player-journey.md`, `test-coverage.md`, and `studio-state.md`. Follow `docs/studio-operations.md` and use Markdown evidence rather than Unity scene/prefab or receipt workflows.
+Read the installed `docs/unreal-governance.md` first. After explicit initialize/adopt, Unreal's `production/unreal-studio-state.json` and hash-checked history govern progress. Use `node tools/unreal/studio.mjs status` and `next`; Markdown is readable context. Damaged structured state requires recovery, never a Markdown fallback or reset. Use only Unreal's own `tools/unreal/` tools.
+
+Read the approved vision/design, `production/player-journey.md`, `test-coverage.md`, and `studio-state.md`. Follow Unreal's preplanned observations in `docs/unreal-governance.md`; Unity scene/prefab and receipt workflows do not apply.
 
 - `ux-design`, `ux-review`, `onboarding`: map player goals, screen states, feedback, error recovery, and comprehension; inspect the actual playable Unreal flow.
 - `control-scheme`: inspect the project's input framework and actual keyboard/mouse/controller mappings. Plan navigation, rebinding, device changes, focus recovery, and correct prompts.
