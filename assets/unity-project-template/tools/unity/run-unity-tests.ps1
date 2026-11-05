@@ -11,11 +11,18 @@ param(
  [string]$BuildId='',
  [string]$CoverageFile='production/test-coverage.json',
  [string[]]$Supersedes=@(),
- [switch]$Prepared
+ [switch]$Prepared,
+ [string]$LeaseOwner=''
 )
 . "$PSScriptRoot/common.ps1"
-$root=Get-StudioRoot $ProjectPath
-if (-not $Prepared) { $null=& "$PSScriptRoot/prepare-unity.ps1" -ProjectPath $root -UnityPath $UnityPath -NodePath $NodePath -TimeoutSeconds $TimeoutSeconds }
+$root=Get-StudioRoot $ProjectPath $LeaseOwner
+$ownsLease=-not $LeaseOwner
+if ($ownsLease) {
+$LeaseOwner='batch-run-'+[Guid]::NewGuid().ToString('N')
+$null=Invoke-StudioNode $root @('editor-lock','acquire','--owner',$LeaseOwner,'--ttl-seconds','86400') $NodePath
+}
+try {
+if (-not $Prepared) { $null=& "$PSScriptRoot/prepare-unity.ps1" -ProjectPath $root -UnityPath $UnityPath -NodePath $NodePath -TimeoutSeconds $TimeoutSeconds -LeaseOwner $leaseOwner }
 $run='production/runs/tests-'+[Guid]::NewGuid().ToString('N')
 $dir=Get-StudioPath $root $run
 New-Item -ItemType Directory -Path $dir | Out-Null
@@ -83,3 +90,7 @@ $spec=@{kind=$kind;supersedes=@($Supersedes);target=$Target;owner='Unity Test Fr
 $receipt=Write-StudioReceipt $root $spec $run $NodePath
 Write-Output $receipt
 if ($failed.Count) { throw ($failed -join [Environment]::NewLine) }
+
+} finally {
+ if ($ownsLease) { $null=Invoke-StudioNode $root @('editor-lock','release','--owner',$LeaseOwner) $NodePath }
+}

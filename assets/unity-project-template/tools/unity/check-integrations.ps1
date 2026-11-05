@@ -2,7 +2,9 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$ProjectPath,[string]$UnityCliPath='unity',[switch]$SkipOnline)
 $ErrorActionPreference='Stop'
-$root=(Resolve-Path -LiteralPath $ProjectPath).Path
+. "$PSScriptRoot/common.ps1"
+$root=[IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath((Resolve-Path -LiteralPath $ProjectPath).Path))
+$root=Get-StudioPhysicalDirectory $root
 $manifest=Get-Content -Raw -LiteralPath (Join-Path $root 'Packages/manifest.json') | ConvertFrom-Json -AsHashtable
 $lockFile=Join-Path $root 'Packages/packages-lock.json'
 $locked=if (Test-Path -LiteralPath $lockFile) { (Get-Content -Raw -LiteralPath $lockFile | ConvertFrom-Json -AsHashtable).dependencies } else { @{} }

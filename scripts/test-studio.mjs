@@ -9,13 +9,13 @@ import {fileURLToPath} from 'node:url';
 import {execFileSync,spawnSync} from 'node:child_process';
 import {main} from '../assets/unity-project-template/tools/studio/studio.mjs';
 import {read,sourceIdentity,newReceipt,validateReceipt,validateState,evaluateGate,requirements,hash} from '../assets/unity-project-template/tools/studio/lib.mjs';
-import {createPackage,inspectInstallation} from '../assets/unity-project-template/tools/studio/delivery-tools.mjs';
+import {createPackage,inspectInstallation,main as deliveryMain} from '../assets/unity-project-template/tools/studio/delivery-tools.mjs';
 import {publicationAuthorization,publicationIdentity,supportRelease} from '../assets/unity-project-template/tools/studio/delivery.mjs';
 import {exclusive,unresolvedFailures,unresolvedStageFailures,recoveryRechecks} from '../assets/unity-project-template/tools/studio/lib.mjs';
 import {observationKinds,executionKinds} from '../assets/unity-project-template/tools/studio/evidence.mjs';
 import {buildPlan,definitionHash,captureRequirements,storyAcceptance,hardwareDefinition,hardwareCheck,languageDefinition} from '../assets/unity-project-template/tools/studio/requirements.mjs';
 import {captureOwnership} from '../assets/unity-project-template/tools/studio/ownership.mjs';
-import {prepareSignedCopy,sealSignedCopy,verifySignedBuild,sameSigningPayload} from '../assets/unity-project-template/tools/studio/signing.mjs';
+import {prepareSignedCopy,sealSignedCopy,verifySignedBuild,sameSigningPayload,main as signingMain} from '../assets/unity-project-template/tools/studio/signing.mjs';
 const packageRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const template=path.join(packageRoot,'assets/unity-project-template');
 const roots=[];
@@ -23,6 +23,8 @@ const target='StandaloneWindows64';
 const now=()=>new Date().toISOString();
 const put=(root,rel,value)=>{const f=path.join(root,rel);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,typeof value==='string'||Buffer.isBuffer(value)?value:JSON.stringify(value,null,2));return rel;};
 const state=root=>read(path.join(root,'production/studio-state.json'));
+// Preparation now has its own durable receipts; execution assertions select their own kinds.
+const operationEvidence=root=>state(root).evidence.filter(id=>read(path.join(root,'production/evidence/'+id+'.json')).kind!=='preparation');
 const cli=(root,...args)=>main([...args,'--project',root]);
 function saveFixture(root){put(root,'production/save-contract.json',{schema_version:1,enabled:true,current_version:1,backup_policy:'SIMULATED keep previous generation',migration_policy:'SIMULATED migrate supported saves',corruption_recovery:'SIMULATED offer backup recovery',fixtures:[]});}
 function hardwareFixture(root,{separate=false}={}){
@@ -47,7 +49,7 @@ function fixture(){
  put(root,'production/content-inventory.json',{entries:[{id:'core-content',required:true,status:'incomplete',paths:['Assets/_Game/Runtime/CodexGameStudio.Runtime.asmdef'],acceptance:[]}]});
  return root;
 }
-function build(root,{configuration='release',bytes=Buffer.from('MZ SIMULATED NOT A REAL PLAYER'),extras={},reportPatch={}}={}){
+function build(root,{configuration='release',bytes=simulatedPe(),extras={},reportPatch={}}={}){
  const source_hash=sourceIdentity(root),output=put(root,'Builds/fixture-'+cryptoId()+'/Game.exe',bytes);
  const files=[output,...Object.entries(extras).map(([name,content])=>put(root,path.posix.dirname(output)+'/'+name,content))];
  const recipe=buildPlan(root,target);
@@ -92,7 +94,7 @@ function evidence(root,kind,{buildReceipt=null,xml=null,patch={},result='passed'
   if(kind==='package-verification'||kind==='distribution-verification'){
    const packaged=createPackage(root,{id:built.id,out:'Builds/delivery-'+cryptoId()});
    const buildReport=read(path.join(root,built.details.report));
-   const manifest=read(path.join(root,packaged.package_manifest)),inventoryPath=put(root,dir+'/installed-inventory.json',{schema_version:1,type:'windows-installation',root:'C:\\SIMULATED-install\\'+dir.replaceAll('/','-'),physical_root:'C:\\SIMULATED-install\\'+dir.replaceAll('/','-'),candidate_physical_root:fs.realpathSync.native(path.join(root,path.posix.dirname(buildReport.output))),files:manifest.files});
+   const manifest=read(path.join(root,packaged.package_manifest)),inventoryPath=put(root,dir+'/installed-inventory.json',{schema_version:1,type:'windows-installation',build_id:built.id,target,source_hash:built.source_hash,root:'C:\\SIMULATED-install\\'+dir.replaceAll('/','-'),physical_root:'C:\\SIMULATED-install\\'+dir.replaceAll('/','-'),candidate_physical_root:fs.realpathSync.native(path.join(root,path.posix.dirname(buildReport.output))),recorded_at:now(),files:manifest.files});
    const installation={root:'C:\\SIMULATED-install\\'+dir.replaceAll('/','-'),launched_executable:'C:\\SIMULATED-install\\'+dir.replaceAll('/','-')+'\\Game.exe',user_data_identity:'SIMULATED isolated user',inventory:inventoryPath};
    Object.assign(report,{clean_install:true,fresh_user_data:true,...packaged,installation});artifacts.push(...packaged.artifacts,inventoryPath);
    if(mutatePackage){mutatePackage(root,report);report.tested_sha256=hash(path.join(root,report.tested_artifact));}
@@ -116,9 +118,88 @@ function links(root,built,tests,journey,{storyText='SIMULATED story'}={}){
 }
 function approve(root,gate){return cli(root,'advance','--gate',gate,'--approver','SIMULATED','--reason','Fixture test authorization','--confirm-user-approval');}
 test.after(()=>{for(const root of roots){assert.ok(root.startsWith(path.join(os.tmpdir(),'codex-studio-test-')));fs.rmSync(root,{recursive:true,force:true});}});
+test('review H01 hardware plans and fresh observations reject contradictory Windows labels',()=>{
+ const root=fixture(),built=build(root),file='production/hardware-matrix.json',matrix=read(path.join(root,file));
+ for(const os of ['Linux (not Windows)','Ubuntu Linux with Windows compatibility','macOS / Windows compatibility layer','not Windows','non-Windows','no Windows']){
+  matrix.profiles[0].configuration.os=os;put(root,file,matrix);const before=fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8');
+  assert.equal(hardwareCheck(root,state(root)).ok,false,os);assert.throws(()=>hardwareDefinition(root,state(root)),/native Windows/);
+  assert.throws(()=>evidence(root,'hardware',{buildReceipt:built}),/native Windows/);assert.equal(fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8'),before);
+ }
+ for(const os of ['Windows 11 x64','Microsoft Windows 10 Pro','SIMULATED WINDOWS 11']){
+  matrix.profiles[0].configuration.os=os;put(root,file,matrix);assert.equal(hardwareCheck(root,state(root)).ok,true,os);
+  const passed=evidence(root,'hardware',{buildReceipt:built});assert.deepEqual(validateReceipt(root,passed,{fresh:true}),[]);
+ }
+ assert.deepEqual(validateState(root,state(root)),[]);
+});
+
+test('review G01 migration rejects stale legacy snapshots before backups or newer-state replacement',()=>{
+ for(const change of ['migrated-progress','legacy-update','deleted','format-only']){
+  const root=fixture(),file=path.join(root,'production/studio-state.json'),legacy=state(root);legacy.schema_version=2;put(root,'production/studio-state.json',legacy);
+  const original=fs.openSync;let interleaved=false,committed;
+  fs.openSync=function(filename,...args){
+   if(path.basename(String(filename))==='.studio-write.lock'&&fs.realpathSync.native(path.dirname(filename))===fs.realpathSync.native(path.join(root,'production'))&&!interleaved){
+    interleaved=true;
+    if(change==='migrated-progress'){
+     cli(root,'migrate','--confirm');cli(root,'record-decision','--kind','pivot','--gate','concept','--approver','SIMULATED','--reason','SIMULATED newer progress after another migration');
+    }else exclusive(root,()=>{
+     if(change==='deleted')fs.unlinkSync(file);
+     else if(change==='legacy-update')put(root,'production/studio-state.json',{...legacy,project:{...legacy.project,name:'SIMULATED current legacy writer'}});
+     else put(root,'production/studio-state.json','\uFEFF'+JSON.stringify(legacy,null,4));
+    });
+    committed=fs.existsSync(file)?fs.readFileSync(file,'utf8'):null;
+   }
+   return original.call(this,filename,...args);
+  };
+  try{
+   if(change==='format-only')assert.equal(cli(root,'migrate','--confirm').migrated,true);
+   else assert.throws(()=>cli(root,'migrate','--confirm'),/Concurrent update|ENOENT/);
+  }finally{fs.openSync=original;}
+  assert.equal(interleaved,true);assert.equal(fs.existsSync(path.join(root,'production/.studio-write.lock')),false);
+  const backups=fs.existsSync(path.join(root,'production/migrations'))?fs.readdirSync(path.join(root,'production/migrations')):[];
+  if(change==='format-only'){
+   assert.equal(backups.length,1);assert.deepEqual(read(path.join(root,'production/migrations',backups[0])),legacy);assert.deepEqual(validateState(root,state(root)),[]);
+   const before=fs.readFileSync(file,'utf8');assert.equal(cli(root,'migrate','--confirm').migrated,false);assert.equal(fs.readFileSync(file,'utf8'),before);
+  }else{
+   assert.equal(fs.existsSync(file),committed!==null);if(committed!==null)assert.equal(fs.readFileSync(file,'utf8'),committed);
+   assert.equal(backups.length,change==='migrated-progress'?1:0);
+   if(change==='migrated-progress'){assert.equal(state(root).revision,1);assert.equal(state(root).decisions.length,1);assert.deepEqual(validateState(root,state(root)),[]);}
+  }
+ }
+});
+
 test('untouched template is valid but cannot pass concept',()=>{assert.deepEqual(validateState(template,state(template)),[]);assert.ok(evaluateGate(template,state(template),'concept').errors.length);});
+test('Unity command options reject typos duplicates missing values and false approval text before writes',()=>{
+ const root=fixture(),before=fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8');
+ for(const args of [
+  ['gate-check','--gat','concept'],
+  ['gate-check','--gate','concept','--gate','preproduction'],
+  ['configure-profile','--file','production/profiles/offline-desktop.json','--project-name','SIMULATED','--engine-version','6000.fixture','--confirm-user-approval','false'],
+  ['candidate','--id','--target','StandaloneWindows64'],
+  ['validate','--confirm-user-approval']
+ ])assert.throws(()=>cli(root,...args),/Unknown option|Duplicate option|Expected --option|Option needs a value/);
+ assert.equal(fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8'),before);
+ for(const args of [['prepare','--id','SIMULATED','--confirm-user-approval','false'],['verify','--idd','SIMULATED'],['seal','--files','Game.exe','--files','Other.exe']])assert.throws(()=>signingMain([...args,'--project',root]),/Unknown option|Duplicate option|Expected --option|Option needs a value/);
+ for(const args of [['package','--id','SIMULATED','--formatt','zip'],['package','--id','SIMULATED','--id','OTHER'],['inspect-install','--install','--out','production/runs/test']])assert.throws(()=>deliveryMain([...args,'--project',root]),/Unknown option|Duplicate option|Expected --option|Option needs a value/);
+});
+test('batch guard recognizes a simulated Editor using a shortened project path',{skip:process.platform!=='win32'},t=>{
+ const root=fixture(),physical=fs.realpathSync.native(root);
+ if(root.toLowerCase()===physical.toLowerCase()){t.skip('This Windows TEMP path has no shortened-name alias');return;}
+ put(root,'Temp/UnityLockfile','SIMULATED active Editor lock');
+ const helper=put(root,'tools/unity/SIMULATED-lock-check.ps1',String.raw`param([string]$ProjectPath,[string]$EditorProject)
+function Get-CimInstance { param($ClassName,$Filter,$ErrorAction) if($EditorProject -eq 'SIMULATED-CIM-FAILURE'){throw 'SIMULATED process inspection unavailable'};[pscustomobject]@{CommandLine=$(if($EditorProject -eq 'SIMULATED-UNKNOWN'){'"C:\SIMULATED\Unity.exe"'}else{'"C:\SIMULATED\Unity.exe" -projectPath "'+$EditorProject+'"'})} }
+. "$PSScriptRoot/common.ps1"
+Get-StudioRoot $ProjectPath
+`);
+ const result=spawnSync('pwsh',['-NoProfile','-NonInteractive','-File',path.join(root,helper),'-ProjectPath',physical,'-EditorProject',root],{encoding:'utf8',timeout:30000,windowsHide:true});
+ assert.ifError(result.error);assert.notEqual(result.status,0,result.stdout);assert.match(result.stderr,/Project is open in Unity/);
+ fs.mkdirSync(path.join(root,'OtherProject'));
+ const other=spawnSync('pwsh',['-NoProfile','-NonInteractive','-File',path.join(root,helper),'-ProjectPath',physical,'-EditorProject',path.join(physical,'OtherProject')],{encoding:'utf8',timeout:30000,windowsHide:true});assert.equal(other.status,0,other.stderr);
+ const unknown=spawnSync('pwsh',['-NoProfile','-NonInteractive','-File',path.join(root,helper),'-ProjectPath',physical,'-EditorProject','SIMULATED-UNKNOWN'],{encoding:'utf8',timeout:30000,windowsHide:true});assert.notEqual(unknown.status,0);assert.match(unknown.stderr,/could not be verified/);
+ const alias=path.join(root,'SIMULATED-Alias');fs.symlinkSync(physical,alias,'junction');try{const linked=spawnSync('pwsh',['-NoProfile','-NonInteractive','-File',path.join(root,helper),'-ProjectPath',physical,'-EditorProject',alias],{encoding:'utf8',timeout:30000,windowsHide:true});assert.notEqual(linked.status,0);assert.match(linked.stderr,/Project is open in Unity/);}finally{fs.unlinkSync(alias);}
+ const unavailable=spawnSync('pwsh',['-NoProfile','-NonInteractive','-File',path.join(root,helper),'-ProjectPath',physical,'-EditorProject','SIMULATED-CIM-FAILURE'],{encoding:'utf8',timeout:30000,windowsHide:true});assert.notEqual(unavailable.status,0);assert.match(unavailable.stderr,/inspection unavailable/);
+});
 test('generic document and null fingerprint cannot certify a build',()=>{
- const root=fixture();assert.throws(()=>build(root,{bytes:Buffer.from('ordinary document')}),/unexpected file format/);
+ const root=fixture();assert.throws(()=>build(root,{bytes:Buffer.from('ordinary document')}),/unexpected Windows x64 file format/);
  const built=build(root);const changed={...built,source_hash:null};assert.ok(validateReceipt(root,changed,{fresh:true}).some(e=>e.includes('fingerprint')));
 });
 test('tests reject zero counts, failed XML, missing Play Mode and wrong source',()=>{
@@ -171,7 +252,8 @@ test('release gates reject development candidates',()=>{
  const built=build(root,{configuration:'development'});cli(root,'candidate','--target',target,'--id',built.id);evidence(root,'hardware',{buildReceipt:built});assert.ok(evaluateGate(root,state(root),'beta').errors.some(e=>e.includes('release configuration')));
 });
 test('scope updates require decision ID and revision checks',()=>{
- const root=fixture();const decision=cli(root,'record-decision','--kind','scope','--gate','concept','--reason','Fixture scope','--approver','SIMULATED');
+ const root=fixture();const proposal=state(root);proposal.scope.should_have=['extra'];put(root,'production/pending.json',proposal);
+ const decision=cli(root,'record-decision','--kind','scope','--gate','concept','--reason','Fixture scope','--approver','SIMULATED','--file','production/pending.json');
  const candidate=state(root);candidate.scope.should_have=['extra'];put(root,'production/pending.json',candidate);
  assert.throws(()=>cli(root,'update-state','--file','production/pending.json','--revision',String(candidate.revision)),/scope-decision/);
  cli(root,'update-state','--file','production/pending.json','--revision',String(candidate.revision),'--scope-decision',decision.id);assert.deepEqual(state(root).scope.should_have,['extra']);
@@ -256,7 +338,7 @@ test('candidate replacement resets final approvals and old failures do not certi
 test('invalid ZIP and unrelated contents fail despite a matching installed inventory',()=>{
  const root=fixture(),built=build(root,{extras:{'UnityPlayer.dll':'SIMULATED DLL','Game_Data/data.bin':'SIMULATED data'}});
  assert.throws(()=>evidence(root,'package-verification',{buildReceipt:built,mutatePackage:(r,report)=>put(r,report.tested_artifact,Buffer.from([80,75,3,4,0,0,0,0]))}),/actual archive|cannot verify/);
- const other=build(root,{bytes:Buffer.from('MZ UNRELATED SIMULATED player')});
+ const other=build(root,{bytes:simulatedPe({tail:16})});
  const unrelated=createPackage(root,{id:other.id,out:'Builds/unrelated-'+cryptoId()});
  assert.throws(()=>evidence(root,'package-verification',{buildReceipt:built,mutatePackage:(r,report)=>fs.copyFileSync(path.join(r,unrelated.tested_artifact),path.join(r,report.tested_artifact))}),/actual archive.*differs/);
  const valid=evidence(root,'package-verification',{buildReceipt:built});assert.deepEqual(validateReceipt(root,valid,{fresh:true}),[]);
@@ -350,6 +432,82 @@ test('a recheck cannot clear a failure on a different candidate',()=>{
  const root=fixture(),built=build(root),failed=evidence(root,'regression',{buildReceipt:built,result:'failed'}),other=build(root);
  assert.throws(()=>evidence(root,'regression',{buildReceipt:other,supersedes:[failed.id]}),/same build\/source\/target/);
 });
+test('review F02 Unity revalidates hardlink isolation after a regular installation was inspected',{skip:process.platform!=='win32'||!shellAvailable},()=>{
+ const root=fixture(),outside=fixture(),built=build(root),source=path.join(root,path.posix.dirname(read(path.join(root,built.details.report)).output)),install=path.join(outside,'Installed'),peer=path.join(outside,'Peer.exe');fs.cpSync(source,install,{recursive:true});fs.copyFileSync(path.join(install,'Game.exe'),peer);const extras=[];let delivered;
+ const passed=evidence(root,'package-verification',{buildReceipt:built,extraArtifacts:extras,mutatePackage:(r,report)=>{
+  delivered=createPackage(r,{id:built.id,format:'directory',out:'Builds/SIMULATED-hardlink-delivery'});Object.assign(report,delivered);extras.push(...delivered.artifacts);
+  const inspected=inspectInstallation(r,{id:built.id,install,userData:'SIMULATED isolated copied data'});report.installation=inspected.installation;extras.push(...inspected.artifacts);report.started_at=now();
+ }});
+ assert.deepEqual(validateReceipt(root,passed,{fresh:true}),[]);const manifest=read(path.join(root,delivered.package_manifest));
+ for(const destination of [path.join(install,'Game.exe'),path.join(root,manifest.directory,'Game.exe')]){
+  fs.unlinkSync(destination);fs.linkSync(peer,destination);
+  try{assert.ok(validateReceipt(root,passed,{fresh:true}).some(error=>/Linked payload|hardlink/.test(error)),'Late same-byte hardlinks must not count as independent delivery/installation');}
+  finally{fs.unlinkSync(destination);fs.copyFileSync(peer,destination);}
+  assert.deepEqual(validateReceipt(root,passed,{fresh:true}),[]);
+ }
+ assert.deepEqual(validateState(root,state(root)),[]);
+});
+
+test('review Q01 writer release preserves replaced leases and reports committed state honestly',()=>{
+ const healthy=fixture(),healthyLock=path.join(healthy,'production/.studio-write.lock');assert.equal(exclusive(healthy,()=>42),42);assert.equal(fs.existsSync(healthyLock),false);
+ const failure=Error('SIMULATED operation error');assert.throws(()=>exclusive(healthy,()=>{throw failure;}),error=>error===failure);assert.equal(fs.existsSync(healthyLock),false);
+ for(const mode of ['different-record','identical-record','action-error']){
+  const root=fixture(),lock=path.join(root,'production/.studio-write.lock'),saved=lock+'.SIMULATED-retained';let replacement;
+  assert.throws(()=>exclusive(root,()=>{
+   replacement=mode==='identical-record'?fs.readFileSync(lock):Buffer.from(JSON.stringify({pid:process.pid,at:now(),owner:'SIMULATED replacement writer'}));
+   fs.renameSync(lock,saved);fs.writeFileSync(lock,replacement,{flag:'wx'});if(mode==='action-error')throw failure;return 'SIMULATED result';
+  }),error=>/writer lock changed ownership/.test(error.message)&&(mode!=='action-error'||error.cause===failure));
+  assert.deepEqual(fs.readFileSync(lock),replacement);assert.equal(JSON.parse(fs.readFileSync(saved,'utf8')).pid,process.pid);
+ }
+ assert.throws(()=>exclusive(healthy,()=>fs.unlinkSync(healthyLock)),/writer lock disappeared/);assert.equal(fs.existsSync(healthyLock),false);
+ const root=fixture(),lock=path.join(root,'production/.studio-write.lock'),saved=lock+'.SIMULATED-old-owner',replacement=Buffer.from(JSON.stringify({pid:process.pid,at:now(),owner:'SIMULATED replacement writer'}));
+ const originalRename=fs.renameSync;let changed=false;
+ fs.renameSync=(from,to)=>{
+  const result=originalRename(from,to);
+  if(!changed&&path.basename(String(to))==='studio-state.json'&&fs.realpathSync.native(path.dirname(to))===fs.realpathSync.native(path.join(root,'production'))){changed=true;originalRename(lock,saved);fs.writeFileSync(lock,replacement,{flag:'wx'});}
+  return result;
+ };
+ try{assert.throws(()=>cli(root,'record-decision','--kind','pivot','--gate','concept','--approver','SIMULATED user','--reason','SIMULATED saved decision'),/writer lock changed ownership/);}finally{fs.renameSync=originalRename;}
+ assert.equal(changed,true);assert.equal(state(root).revision,1);assert.equal(state(root).decisions.at(-1).reason,'SIMULATED saved decision');assert.deepEqual(fs.readFileSync(lock),replacement);
+ // The simulated replacement owner releases its own lease before the retry.
+ fs.unlinkSync(lock);assert.equal(cli(root,'record-decision','--kind','pivot','--gate','concept','--approver','SIMULATED user','--reason','SIMULATED later decision').ok,true);assert.equal(state(root).revision,2);assert.equal(fs.existsSync(lock),false);
+});
+
+test('review O01 Unity rejects noncanonical Windows payload names at build and later consumers',{skip:process.platform!=='win32'},()=>{
+ for(const name of ['Data/Foo.txt.','Data/Foo.txt ','Data./Foo.txt','Data /Foo.txt','NUL.txt','COM\u00b9.log']){
+  const root=fixture(),before=fs.readFileSync(path.join(root,'production/studio-state.json'));
+  assert.throws(()=>build(root,{extras:{[name]:'SIMULATED unsupported name'}}),/Windows payload name/);
+  assert.deepEqual(fs.readFileSync(path.join(root,'production/studio-state.json')),before);
+ }
+ const root=fixture(),built=build(root,{extras:{'.well-known/valid file.txt':'SIMULATED ordinary space','Data/COM10.txt':'SIMULATED not a reserved device','Data/NUL-safe.txt':'SIMULATED ordinary prefix','Data/\u5730\u56fe.txt':'SIMULATED Unicode'}});
+ const delivered=createPackage(root,{id:built.id,format:'directory',out:'Builds/SIMULATED-O01'}),outside=fixture(),install=path.join(outside,'Installed');fs.cpSync(path.join(root,delivered.package_manifest.replace('/package-manifest.json','/player')),install,{recursive:true});
+ for(const bad of ['SIMULATED-empty.','SIMULATED-empty ']){
+  const folder=path.join(install,bad);fs.mkdirSync(path.toNamespacedPath(folder));
+  assert.throws(()=>inspectInstallation(root,{id:built.id,install,userData:'SIMULATED copied data',out:'production/runs/SIMULATED-O01-rejected'}),/Windows payload name/);
+  assert.equal(fs.existsSync(path.join(root,'production/runs/SIMULATED-O01-rejected')),false);fs.rmdirSync(path.toNamespacedPath(folder));
+ }
+ assert.equal(inspectInstallation(root,{id:built.id,install,userData:'SIMULATED copied data',out:'production/runs/SIMULATED-O01-valid'}).ok,true);
+ const source=path.dirname(path.join(root,read(path.join(root,built.details.report)).output)),bad=path.join(source,'SIMULATED-late ');fs.mkdirSync(path.toNamespacedPath(bad));
+ assert.match(validateReceipt(root,built,{fresh:true}).join(' '),/Windows payload name/);
+ assert.throws(()=>createPackage(root,{id:built.id,format:'directory',out:'Builds/SIMULATED-O01-late'}),/fresh passed Windows build/);assert.equal(fs.existsSync(path.join(root,'Builds/SIMULATED-O01-late')),false);
+});
+
+test('review F01 Unity delivery rejects file-directory ZIP conflicts in either order',{skip:!shellAvailable},()=>{
+ const root=fixture(),built=build(root,{extras:{'Data/runtime.dat':'SIMULATED nested payload'}});
+ const mutate=(mode,directoryFirst)=>(r,report)=>{
+  const output=path.join(r,'Builds','SIMULATED-layout-'+cryptoId()+'.zip');
+  execFileSync(pwsh,['-NoProfile','-File',path.join(packageRoot,'scripts/fixtures/make-layout-zip.ps1'),'-ProjectPath',r,'-Archive',path.join(r,report.tested_artifact),'-Output',output,'-EntryPoint','Game.exe','-Mode',mode,...(directoryFirst?['-DirectoryFirst']:[]),...(mode==='empty-directory'?['-ExtractTo',output+'.extracted']:[])],{windowsHide:true});
+  if(mode==='empty-directory')assert.equal(hash(path.join(output+'.extracted','Game.exe')),built.artifacts.find(file=>file.path.endsWith('/Game.exe')).sha256);
+  fs.copyFileSync(output,path.join(r,report.tested_artifact));
+ };
+ for(const mode of ['file-directory','file-descendant','directory-data','trailing-dot','trailing-space','reserved-name','invalid-name','superscript-device','overlong-name'])for(const first of [false,true]){
+  const before=fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8');
+  assert.throws(()=>evidence(root,'package-verification',{buildReceipt:built,mutatePackage:mutate(mode,first)}),/ZIP.*(?:Duplicate|duplicate|hierarchy|file data|trailing-dot)|Duplicate ZIP|Windows ZIP path/);
+  assert.equal(fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8'),before);
+ }
+ for(const first of [false,true]){const passed=evidence(root,'package-verification',{buildReceipt:built,mutatePackage:mutate('empty-directory',first)});assert.deepEqual(validateReceipt(root,passed,{fresh:true}),[]);}
+});
+
 test('ZIP traversal and case-insensitive duplicate entries are rejected',{skip:!shellAvailable},()=>{
  const root=fixture(),built=build(root),script=path.join(packageRoot,'scripts/fixtures/make-unsafe-zip.ps1');
  for(const mode of ['traversal','duplicate']){
@@ -473,7 +631,8 @@ test('delivery rechecks cannot clear a failed different channel',()=>{
 });
 
 function tightenBudget(root){
- const decision=cli(root,'record-decision','--kind','scope','--gate',state(root).stage,'--reason','SIMULATED approved tighter performance limit','--approver','SIMULATED');
+ const proposal=state(root);proposal.budgets.frame_time_ms=5;put(root,'production/tighter-budget.json',proposal);
+ const decision=cli(root,'record-decision','--kind','scope','--gate',state(root).stage,'--reason','SIMULATED approved tighter performance limit','--approver','SIMULATED','--file','production/tighter-budget.json');
  const proposed=state(root);proposed.budgets.frame_time_ms=5;put(root,'production/tighter-budget.json',proposed);
  cli(root,'update-state','--file','production/tighter-budget.json','--revision',String(proposed.revision),'--scope-decision',decision.id);
 }
@@ -1070,7 +1229,7 @@ function ownedAsset(root,relative='Assets/_Game/Art/VisibleTexture.png'){
 }
 function simulatedPe({pe32=false,tail=0}={}){
  const bytes=Buffer.alloc(1024+tail),pe=128,optional=pe+24,size=pe32?224:240,directories=pe32?96:112;
- bytes.write('MZ');bytes.writeUInt32LE(pe,0x3c);bytes.write('PE\0\0',pe);bytes.writeUInt16LE(pe32?0x14c:0x8664,pe+4);bytes.writeUInt16LE(1,pe+6);bytes.writeUInt16LE(size,pe+20);bytes.writeUInt16LE(pe32?0x10b:0x20b,optional);bytes.writeUInt32LE(16,optional+directories-4);
+ bytes.write('MZ');bytes.writeUInt32LE(pe,0x3c);bytes.write('PE\0\0',pe);bytes.writeUInt16LE(pe32?0x14c:0x8664,pe+4);bytes.writeUInt16LE(1,pe+6);bytes.writeUInt16LE(size,pe+20);bytes.writeUInt16LE(2,pe+22);bytes.writeUInt16LE(pe32?0x10b:0x20b,optional);bytes.writeUInt32LE(16,optional+directories-4);
  const section=optional+size;bytes.write('.text',section);bytes.writeUInt32LE(512,section+16);bytes.writeUInt32LE(512,section+20);bytes.write('SIMULATED PE SHAPE - NOT A RUNNABLE GAME',512);return bytes;
 }
 function simulatedSign(file){
@@ -1078,7 +1237,7 @@ function simulatedSign(file){
  const padding=(8-bytes.length%8)%8,certificate=Buffer.alloc(24);certificate.writeUInt32LE(24);certificate.writeUInt16LE(0x200,4);certificate.writeUInt16LE(2,6);certificate.write('SIMULATED',8);
  bytes.writeUInt32LE(bytes.length+padding,security);bytes.writeUInt32LE(certificate.length,security+4);bytes.writeUInt32LE(0x12345678,optional+64);fs.writeFileSync(file,Buffer.concat([bytes,Buffer.alloc(padding),certificate]));
 }
-const simulatedSignature=file=>({schema_version:1,type:'windows-authenticode',SIMULATED:true,path:file,file_sha256:hash(file),checked_at:now(),tool:'Get-AuthenticodeSignature',status:'Valid',signature_type:'Authenticode',signer_thumbprint:'a'.repeat(40),timestamped:true});
+const simulatedSignature=file=>({schema_version:1,type:'windows-authenticode',SIMULATED:true,path:fs.realpathSync.native(file),file_sha256:hash(file),checked_at:now(),tool:'Get-AuthenticodeSignature',status:'Valid',signature_type:'Authenticode',signer_thumbprint:'a'.repeat(40),timestamped:true});
 function signingFixture(){const root=fixture(),s=state(root);s.profile.signing=true;put(root,'production/studio-state.json',s);const built=build(root,{bytes:simulatedPe(),extras:{'Library.dll':simulatedPe({pe32:true}),'Game_Data/content.bin':'SIMULATED game content'}});return{root,built};}
 function preparedSigning(root,built){return prepareSignedCopy(root,{id:built.id,out:'Builds/signed-'+cryptoId(),approver:'SIMULATED',reason:'SIMULATED explicit authorization of signing the copy only',confirm:true});}
 
@@ -1253,8 +1412,8 @@ test('failed retry links reject unrelated missing passed or wrong-candidate refe
 
 test('test wrapper preserves a second failed retry instead of losing its receipt',{skip:!shellAvailable},()=>{
  const root=fixture(),script=path.join(root,'tools/unity/run-unity-tests.ps1'),args=['-NoProfile','-File',script,'-ProjectPath',root+path.sep,'-UnityPath',path.join(packageRoot,'scripts/fixtures/mock-editor.ps1'),'-NodePath',process.execPath,'-Mode','editmode','-MinimumTests','2'];
- assert.notEqual(spawnSync(pwsh,args,{encoding:'utf8'}).status,0);const first=state(root).evidence[0];assert.ok(first);
- const retried=spawnSync(pwsh,[...args,'-Supersedes',first],{encoding:'utf8'});assert.notEqual(retried.status,0);const ids=state(root).evidence;assert.equal(ids.length,2,retried.stderr);const second=read(path.join(root,'production/evidence/'+ids[1]+'.json'));assert.equal(second.result,'failed');assert.deepEqual(second.recheck_of,[first]);assert.deepEqual(second.supersedes,[]);assert.deepEqual(validateState(root,state(root)),[]);
+ assert.notEqual(spawnSync(pwsh,args,{encoding:'utf8'}).status,0);const first=operationEvidence(root)[0];assert.ok(first);
+ const retried=spawnSync(pwsh,[...args,'-Supersedes',first],{encoding:'utf8'});assert.notEqual(retried.status,0);const ids=operationEvidence(root);assert.equal(ids.length,2,retried.stderr);const second=read(path.join(root,'production/evidence/'+ids[1]+'.json'));assert.equal(second.result,'failed');assert.deepEqual(second.recheck_of,[first]);assert.deepEqual(second.supersedes,[]);assert.deepEqual(validateState(root,state(root)),[]);
 });
 
 test('signature verifier preserves repeated failures then resolves both with an explicit real-shaped mock recheck',()=>{
@@ -1266,10 +1425,10 @@ test('signature verifier preserves repeated failures then resolves both with an 
 
 test('test-time and build-time source drift retain failed receipts snapshots and logs',{skip:!shellAvailable},()=>{
  for(const operation of ['tests','build']){
-  const root=fixture(),mock=fs.readFileSync(path.join(packageRoot,'scripts/fixtures/mock-editor.ps1'),'utf8'),marker=operation==='tests'?"if ($argsFromCaller -contains '-runTests') {":"[IO.File]::WriteAllBytes($output,[Text.Encoding]::UTF8.GetBytes('MZ SIMULATED NOT A REAL PLAYER'))";
+  const root=fixture(),mock=fs.readFileSync(path.join(packageRoot,'scripts/fixtures/mock-editor.ps1'),'utf8'),marker=operation==='tests'?"if ($argsFromCaller -contains '-runTests') {":"[IO.File]::WriteAllBytes($output,$image)";
   const changed=mock.replace(marker,marker+"\nSet-Content -LiteralPath (Join-Path $root 'Assets/SIMULATED-run-time-import.meta') -Value ('SIMULATED '+[Guid]::NewGuid().ToString('N'))");assert.notEqual(changed,mock);put(root,'tools/unity/SIMULATED-mutating-editor.ps1',changed);
   const args=['-NoProfile','-File',path.join(root,operation==='tests'?'tools/unity/run-unity-tests.ps1':'tools/unity/build-unity.ps1'),'-ProjectPath',root,'-UnityPath',path.join(root,'tools/unity/SIMULATED-mutating-editor.ps1'),'-NodePath',process.execPath,...(operation==='tests'?['-Mode','editmode']:['-BuildTarget',target,'-OutputPath','Builds/SIMULATED-drift/Game.exe'])];
-  const result=spawnSync(pwsh,args,{encoding:'utf8'});assert.notEqual(result.status,0);assert.match(result.stderr,/source changed during execution/);const ids=state(root).evidence;assert.equal(ids.length,1,result.stderr);const receipt=read(path.join(root,'production/evidence/'+ids[0]+'.json'));assert.equal(receipt.result,'failed');
+  const result=spawnSync(pwsh,args,{encoding:'utf8'});assert.notEqual(result.status,0);assert.match(result.stderr,/source changed during execution/);const ids=operationEvidence(root);assert.equal(ids.length,1,result.stderr);const receipt=read(path.join(root,'production/evidence/'+ids[0]+'.json'));assert.equal(receipt.result,'failed');
   const before=receipt.artifacts.find(item=>item.path.endsWith('/source.json')),after=receipt.artifacts.find(item=>item.path.endsWith('/post-source.json'));assert.ok(before&&after);assert.notEqual(read(path.join(root,before.path)).source_hash,read(path.join(root,after.path)).source_hash);assert.ok(receipt.artifacts.some(item=>item.path.endsWith('/unity.log')));assert.deepEqual(validateState(root,state(root)),[]);
  }
 });
@@ -1306,13 +1465,13 @@ test('completion checks share one source scan per operation and detect later mut
  const items=features.map(feature_id=>({feature_id,player_acceptance:['SIMULATED complete '+feature_id],stories:[story],acceptance:[],playtests:[],builds:[],gates:['production']}));put(root,'production/traceability.json',{items});const content=contents.map(id=>({id,required:true,status:'complete',paths:['Assets/_Game/Runtime/CodexGameStudio.Runtime.asmdef'],acceptance:[]}));put(root,'production/content-inventory.json',{entries:content});
  const sentinel=put(root,'Assets/SIMULATED-source.bin',Buffer.alloc(1024*1024,42)),built=build(root);cli(root,'candidate','--target',target,'--id',built.id);const bugs=features.map((_,i)=>({id:'bug-'+i,severity:'minor',status:'verified',owner:'SIMULATED',summary:'SIMULATED fixed bug '+i,target,found_build_id:built.id,reproduction:['SIMULATED step '+i],expected:'SIMULATED expected result',verification:null}));put(root,'production/defects.json',{items:bugs});const bugIds=bugs.map(item=>item.id),coverage=['editmode','playmode'].map(mode=>({mode,test_case:'SIMULATED',feature_ids:features,content_ids:contents,defect_ids:bugIds}));
  const tests=evidence(root,'automated-tests',{buildReceipt:built,patch:{covered_feature_ids:features,covered_content_ids:contents,covered_defect_ids:bugIds,coverage}}),journey=evidence(root,'player-journey',{buildReceipt:built,patch:{covered_feature_ids:features,covered_content_ids:contents,covered_defect_ids:bugIds}});for(const item of items)Object.assign(item,{acceptance:[tests.id],playtests:[journey.id],builds:[built.id]});put(root,'production/traceability.json',{items});for(const item of content)item.acceptance=[journey.id];put(root,'production/content-inventory.json',{entries:content});for(const bug of bugs)bug.verification=journey.id;put(root,'production/defects.json',{items:bugs});
- const originalOpen=fs.openSync;let reads=0;fs.openSync=function(file,...args){if(path.resolve(String(file))===path.resolve(root,sentinel))reads++;return originalOpen.call(this,file,...args);};
+ const originalOpen=fs.openSync,sentinelPhysical=fs.realpathSync.native(path.join(root,sentinel));let reads=0;fs.openSync=function(file,...args){if(path.basename(String(file))===path.basename(sentinel)&&fs.realpathSync.native(file)===sentinelPhysical)reads++;return originalOpen.call(this,file,...args);};
  try{for(const command of ['trace-check','content-check','defect-check']){reads=0;const result=cli(root,command,'--strict');assert.equal(result.ok,true,JSON.stringify(result));assert.equal(reads,1,command+' should read source once');}put(root,sentinel,Buffer.alloc(1024*1024,43));for(const command of ['trace-check','content-check','defect-check']){reads=0;assert.equal(cli(root,command,'--strict').ok,false);assert.equal(reads,1);}}finally{fs.openSync=originalOpen;}
 });
 
 test('an unreadable post-run source still retains a failed run without inventing a snapshot',{skip:!shellAvailable},()=>{
  const root=fixture(),mock=fs.readFileSync(path.join(packageRoot,'scripts/fixtures/mock-editor.ps1'),'utf8'),marker="if ($argsFromCaller -contains '-runTests') {",changed=mock.replace(marker,marker+"\nSet-Content -LiteralPath (Join-Path $root 'Packages/manifest.json') -Value '{ SIMULATED unreadable package input'");assert.notEqual(changed,mock);put(root,'tools/unity/SIMULATED-unreadable-source.ps1',changed);
- const result=spawnSync(pwsh,['-NoProfile','-File',path.join(root,'tools/unity/run-unity-tests.ps1'),'-ProjectPath',root,'-UnityPath',path.join(root,'tools/unity/SIMULATED-unreadable-source.ps1'),'-NodePath',process.execPath,'-Mode','editmode'],{encoding:'utf8'});assert.notEqual(result.status,0);assert.match(result.stderr,/Could not verify source after execution/);assert.equal(state(root).evidence.length,1,result.stderr);const receipt=read(path.join(root,'production/evidence/'+state(root).evidence[0]+'.json'));assert.equal(receipt.result,'failed');assert.ok(receipt.artifacts.some(item=>item.path.endsWith('/source.json')));assert.equal(receipt.artifacts.some(item=>item.path.endsWith('/post-source.json')),false);assert.deepEqual(validateState(root,state(root)),[]);
+ const result=spawnSync(pwsh,['-NoProfile','-File',path.join(root,'tools/unity/run-unity-tests.ps1'),'-ProjectPath',root,'-UnityPath',path.join(root,'tools/unity/SIMULATED-unreadable-source.ps1'),'-NodePath',process.execPath,'-Mode','editmode'],{encoding:'utf8'});assert.notEqual(result.status,0);assert.match(result.stderr,/Could not verify source after execution/);assert.equal(operationEvidence(root).length,1,result.stderr);const receipt=read(path.join(root,'production/evidence/'+operationEvidence(root)[0]+'.json'));assert.equal(receipt.result,'failed');assert.ok(receipt.artifacts.some(item=>item.path.endsWith('/source.json')));assert.equal(receipt.artifacts.some(item=>item.path.endsWith('/post-source.json')),false);assert.deepEqual(validateState(root,state(root)),[]);
 });
 
 test('project single-mode failures stop readiness guidance and publication until the matching recheck',()=>{
@@ -1372,6 +1531,10 @@ test('direct C# exports and output guards reject linked destinations and preserv
  const root=fixture(),outside=fixture();put(root,'Packages/com.example.output/package.json',{name:'com.example.output',version:'SIMULATED'});
  const report=path.join(root,'production/runs/SIMULATED-normal/nested/packages.json');const normal=invoke(root,report);assert.equal(normal.status,0,normal.stderr);assert.ok(fs.existsSync(report));assert.ok(fs.existsSync(path.join(path.dirname(report),'package-metadata/com.example.output/package.json')));
  const original=fs.readFileSync(report,'utf8'),again=invoke(root,report);assert.notEqual(again.status,0);assert.equal(fs.readFileSync(report,'utf8'),original);
+ for(const [destination,area] of [[report+':SIMULATED-stream',''],[path.join(root,'production/runs/SIMULATED-stream/hidden.json:stream'),''],[path.join(root,'Builds/SIMULATED/Game.exe:stream'),'Builds'],[path.join(root,'Builds/SIMULATED/control\t.exe'),'Builds']]){
+  const blocked=invoke(root,destination,area);assert.notEqual(blocked.status,0);assert.match(blocked.stderr,/named streams|control characters/);assert.equal(fs.readFileSync(report,'utf8'),original);
+ }
+ assert.equal(fs.existsSync(report+':SIMULATED-stream'),false);assert.equal(fs.existsSync(path.join(root,'production/runs/SIMULATED-stream')),false);assert.equal(fs.existsSync(path.join(root,'Builds/SIMULATED')),false);
  const escaped=path.join(outside,'production/runs/SIMULATED/packages.json');assert.notEqual(invoke(root,escaped).status,0);assert.equal(fs.existsSync(escaped),false);
 });
 
@@ -1391,7 +1554,7 @@ test('managed tests preserve attempts when acceptance scenarios defects or cover
   cli(root,'approve-requirements','--approver','SIMULATED','--reason','SIMULATED approved pre-run definitions','--confirm-user-approval');
   const modified=original.replace("if ($argsFromCaller -contains '-runTests') {","if ($argsFromCaller -contains '-runTests') {\n"+mutation);assert.notEqual(modified,original);put(root,'tools/unity/SIMULATED-input-drift.ps1',modified);
   const args=['-NoProfile','-File',path.join(root,'tools/unity/run-unity-tests.ps1'),'-ProjectPath',root,'-UnityPath',path.join(root,'tools/unity/SIMULATED-input-drift.ps1'),'-NodePath',process.execPath,'-Mode','editmode'],result=spawnSync(pwsh,args,{encoding:'utf8',windowsHide:true});
-  assert.equal(result.status===0,kind==='notes',result.stderr);assert.equal(state(root).evidence.length,1,result.stderr);const receipt=read(path.join(root,'production/evidence/'+state(root).evidence[0]+'.json')),report=read(path.join(root,receipt.details.report));assert.equal(receipt.result,kind==='notes'?'passed':'failed');
+  assert.equal(result.status===0,kind==='notes',result.stderr);assert.equal(operationEvidence(root).length,1,result.stderr);const receipt=read(path.join(root,'production/evidence/'+operationEvidence(root)[0]+'.json')),report=read(path.join(root,receipt.details.report));assert.equal(receipt.result,kind==='notes'?'passed':'failed');
   const post=read(path.join(root,path.posix.dirname(receipt.details.report)+'/post-source.json'));assert.equal(post.source_hash,receipt.source_hash);assert.ok(receipt.artifacts.some(item=>item.path.endsWith('/editmode/results.xml')));assert.ok(receipt.inputs.some(item=>item.path.endsWith('/coverage.json')));assert.deepEqual(validateState(root,state(root)),[]);
   if(kind!=='notes')assert.match(report.failures.join(' '),/verification inputs|Verification requirements changed|ENOENT/);
   if(kind==='acceptance'){const retry=spawnSync(pwsh,['-NoProfile','-File',path.join(root,'tools/unity/run-unity-tests.ps1'),'-ProjectPath',root,'-UnityPath',mock,'-NodePath',process.execPath,'-Mode','editmode','-Prepared','-Supersedes',receipt.id],{encoding:'utf8',windowsHide:true});assert.equal(retry.status,0,retry.stderr);const passed=read(path.join(root,'production/evidence/'+state(root).evidence.at(-1)+'.json'));assert.equal(passed.result,'passed');assert.deepEqual(passed.supersedes,[receipt.id]);}
@@ -1422,14 +1585,14 @@ test('studio tools stop at nested engine boundaries without modifying the parent
   if(engine!=='Unity'){put(child,'Nested.uproject','{}');put(child,'production/studio-state.md','- Current stage: SIMULATED Unreal');}
   if(engine!=='Unreal'){fs.mkdirSync(path.join(child,'Assets'));put(child,'Packages/manifest.json',{dependencies:{}});put(child,'ProjectSettings/ProjectVersion.txt','m_EditorVersion: fixture');}
   if(engine==='Unreal')put(child,'production/studio-state.json',state(root)); // Wrong-engine state must not override the descriptor.
-  for(const command of [['record-decision','--kind','scope','--gate','concept','--approver','SIMULATED','--reason','SIMULATED boundary'],['snapshot','--out','production/should-not-exist.json']]){
+  for(const command of [['record-decision','--kind','pivot','--gate','concept','--approver','SIMULATED','--reason','SIMULATED boundary'],['snapshot','--out','production/should-not-exist.json']]){
    assert.throws(()=>cli(child,...command),/Unity tools require|Unity project has no studio state/);
    assert.equal(fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8'),original);
    assert.ok(!fs.existsSync(path.join(root,'production/should-not-exist.json')));
   }
  }
  const nested=path.join(root,'Assets','ordinary folder');fs.mkdirSync(nested);
- assert.equal(cli(nested,'record-decision','--kind','scope','--gate','concept','--approver','SIMULATED','--reason','SIMULATED ordinary folder').ok,true);
+ assert.equal(cli(nested,'record-decision','--kind','pivot','--gate','concept','--approver','SIMULATED','--reason','SIMULATED ordinary folder').ok,true);
  assert.equal(state(root).revision,JSON.parse(original).revision+1);
 });
 
@@ -1490,4 +1653,325 @@ test('fresh delivery rejects aliased or missing physical identities while legacy
   assert.deepEqual(validateReceipt(root,historical,{fresh:false}),[]);
   assert.ok(validateReceipt(root,historical,{fresh:true}).some(error=>error.includes('Repeat installation inspection')));
  }finally{fs.unlinkSync(alias);}
+});
+
+
+test('broad repair B01 rejects changed, added and removed live installation files',()=>{
+ const root=fixture(),built=build(root),installed=fs.mkdtempSync(path.join(os.tmpdir(),'codex-studio-test-'));roots.push(installed);
+ fs.cpSync(path.join(root,path.posix.dirname(read(path.join(root,built.details.report)).output)),installed,{recursive:true});
+ const inv='production/runs/broad-install/installed-inventory.json';
+ const r=evidence(root,'package-verification',{buildReceipt:built,extraArtifacts:[inv],mutatePackage:(root,report)=>{report.installation=inspectInstallation(root,{id:built.id,install:installed,userData:'SIMULATED isolated',out:'production/runs/broad-install'}).installation;}});
+ assert.deepEqual(validateReceipt(root,r,{fresh:true}),[]);
+ const player=path.join(installed,'Game.exe'),original=fs.readFileSync(player);
+ fs.writeFileSync(player,'SIMULATED changed');assert.match(validateReceipt(root,r,{fresh:true}).join(' '),/current installed inventory/);
+ fs.writeFileSync(player,original);fs.writeFileSync(path.join(installed,'extra.txt'),'SIMULATED extra');assert.match(validateReceipt(root,r,{fresh:true}).join(' '),/current installed inventory/);
+ fs.unlinkSync(path.join(installed,'extra.txt'));fs.unlinkSync(player);assert.ok(validateReceipt(root,r,{fresh:true}).length);fs.writeFileSync(player,original);assert.deepEqual(validateReceipt(root,r,{fresh:true}),[]);
+});
+test('broad repair B11 scope approval binds one exact proposal and cannot be reused',()=>{
+ const root=fixture(),proposal=state(root);proposal.scope.should_have=['first-feature'];put(root,'production/pending.json',proposal);
+ assert.throws(()=>cli(root,'record-decision','--kind','scope','--gate','concept','--reason','SIMULATED','--approver','SIMULATED'),/--file/);
+ const grant=cli(root,'record-decision','--kind','scope','--gate','concept','--reason','SIMULATED exact first feature','--approver','SIMULATED','--file','production/pending.json');
+ let s=state(root);s.scope.should_have=['unrelated'];put(root,'production/pending.json',s);assert.throws(()=>cli(root,'update-state','--file','production/pending.json','--revision',String(s.revision),'--scope-decision',grant.id),/exact scope/);
+ s=state(root);s.scope.should_have=['first-feature'];put(root,'production/pending.json',s);assert.equal(cli(root,'update-state','--file','production/pending.json','--revision',String(s.revision),'--scope-decision',grant.id).ok,true);
+ s=state(root);s.scope.should_have=['unrelated'];put(root,'production/pending.json',s);assert.throws(()=>cli(root,'update-state','--file','production/pending.json','--revision',String(s.revision),'--scope-decision',grant.id),/unused approval/);
+});
+test('broad repair B13 rejects default zero performance metrics',()=>{
+ const root=fixture(),built=build(root);assert.throws(()=>evidence(root,'performance',{buildReceipt:built,patch:{metrics:{frame_time_p95_ms:0,memory_peak_mb:0,build_size_mb:0,startup_seconds:0}}}),/performance budget/);
+});
+test('broad repair B02 B08 preparation failure blocks readiness and holds then releases its lease',()=>{
+ const {root}=shippedFixture({setup:r=>put(r,'Assets/mock-import.meta','SIMULATED IMPORT GUID')});assert.equal(cli(root,'ready-check').ok,true);
+ const mock=fs.readFileSync(path.join(packageRoot,'scripts/fixtures/mock-editor.ps1'),'utf8'),marker="if ($method -eq 'CodexGameStudio.Editor.StudioBuild.Prepare') {";
+ const changed=mock.replace(marker,marker+"\n@{held=(Test-Path -LiteralPath (Join-Path $root 'production/.editor-writer.lock'))} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'production/broad-lease.json')\nthrow 'SIMULATED preparation failed'\n");
+ const rel=put(root,'tools/unity/SIMULATED-failed-prepare.ps1',changed),call=(launcher)=>spawnSync(pwsh,['-NoProfile','-File',path.join(root,'tools/unity/prepare-unity.ps1'),'-ProjectPath',root,'-UnityPath',launcher,'-NodePath',process.execPath],{encoding:'utf8',timeout:60000,windowsHide:true});
+ const result=call(path.join(root,rel));assert.notEqual(result.status,0);assert.match(result.stderr,/Unity exited with code 1/,result.stdout+result.stderr);assert.equal(read(path.join(root,'production/broad-lease.json')).held,true);assert.equal(fs.existsSync(path.join(root,'production/.editor-writer.lock')),false);
+ const attempts=state(root).evidence.map(id=>read(path.join(root,'production/evidence/'+id+'.json'))).filter(r=>r.kind==='preparation');assert.deepEqual(attempts.map(r=>r.result),['pending','failed']);assert.equal(cli(root,'ready-check').ok,false);assert.equal(cli(root,'next').kind,'preparation');
+ const retry=call(path.join(packageRoot,'scripts/fixtures/mock-editor.ps1'));assert.equal(retry.status,0,retry.stdout+retry.stderr);const ready=cli(root,'ready-check');assert.equal(ready.ok,true,JSON.stringify(ready));assert.equal(fs.existsSync(path.join(root,'production/.editor-writer.lock')),false);
+ const prepared=read(path.join(root,'production/evidence/'+state(root).evidence.at(-1)+'.json')),report=read(path.join(root,prepared.details.report));const retired=cli(root,'retire-evidence','--ids',report.preparation_start,'--approver','SIMULATED','--reason','SIMULATED approved dependency recovery','--confirm-user-approval');assert.ok(retired.retired.includes(prepared.id));assert.deepEqual(validateState(root,state(root)),[]);assert.equal(cli(root,'ready-check').ok,false);
+});
+test('broad repair B12 rejects missing and out-of-window installation inspection times',()=>{
+ for(const recorded_at of [undefined,'invalid',new Date(Date.now()+60000).toISOString(),'2000-01-01T00:00:00.000Z']){
+  const root=fixture(),built=build(root);assert.throws(()=>evidence(root,'package-verification',{buildReceipt:built,mutatePackage:(root,report)=>{const p=report.installation.inventory,inv=read(path.join(root,p));if(recorded_at===undefined)delete inv.recorded_at;else inv.recorded_at=recorded_at;put(root,p,inv);}}),/inspection time/);
+ }
+});
+test('broad repair B04 audit hook refuses a hardlink without modifying its external alias',()=>{
+ const root=fixture(),outside=fixture(),external=path.join(outside,'keep.txt'),dest=path.join(root,'production/audit/session-events.jsonl');fs.writeFileSync(external,'SIMULATED original');fs.mkdirSync(path.dirname(dest),{recursive:true});fs.linkSync(external,dest);
+ const result=spawnSync(process.execPath,[path.join(root,'.codex/hooks/lifecycle-audit.mjs')],{cwd:root,input:JSON.stringify({cwd:root,hook_event_name:'SessionEnd'}),encoding:'utf8',timeout:10000});assert.notEqual(result.status,0);assert.equal(fs.readFileSync(external,'utf8'),'SIMULATED original');
+});
+test('broad repair B19 local integration metadata works with short and physical Windows roots',()=>{
+ const root=fixture();put(root,'Packages/manifest.json',{dependencies:{'com.coplaydev.unity-mcp':'file:../ThirdParty/MCP'}});put(root,'ThirdParty/MCP/package.json',{name:'com.coplaydev.unity-mcp',version:'9.9.9',unity:'6000.0'});
+ for(const p of [root,fs.realpathSync.native(root)]){const result=JSON.parse(execFileSync(pwsh,['-NoProfile','-File',path.join(root,'tools/unity/check-integrations.ps1'),'-ProjectPath',p,'-UnityCliPath',path.join(root,'missing-cli'),'-SkipOnline'],{encoding:'utf8',windowsHide:true}));assert.equal(result.mcp.package_version,'9.9.9');}
+});
+test('broad repair B20 linked descriptor boundary never writes to an ancestor project',()=>{
+ const root=fixture(),outside=fixture(),child=path.join(root,'NestedUnreal');fs.mkdirSync(child);const marker=path.join(child,'Nested.uproject');fs.symlinkSync(outside,marker,process.platform==='win32'?'junction':'dir');try{assert.throws(()=>main(['snapshot','--project',child,'--out','production/runs/broad-parent-snapshot.json']),/descriptor/);assert.equal(fs.existsSync(path.join(root,'production/runs/broad-parent-snapshot.json')),false);}finally{fs.unlinkSync(marker);}
+});
+test('broad repair B22 schemas reject inherited names and inherited required fields',async()=>{
+ const {schemaErrors,stateSchema}=await import('../assets/unity-project-template/tools/studio/lib.mjs');const root=fixture();for(const name of ['unexpected','constructor','toString','__proto__']){const s=JSON.parse(JSON.stringify(state(root)).replace(/^\{/,`{${JSON.stringify(name)}:{"SIMULATED":"extra"},`));assert.ok(schemaErrors(s,stateSchema).length);assert.ok(validateState(root,s).length);}
+ assert.ok(schemaErrors(Object.create({name:'inherited'}),{type:'object',required:['name'],properties:{name:{type:'string'}}}).length);
+});
+test('broad repair B23 Unity hook rejects malformed stages and bounds safe labels',()=>{
+ const root=fixture(),s=state(root),hook=()=>JSON.parse(execFileSync(process.execPath,[path.join(packageRoot,'scripts/session-context.mjs')],{cwd:root,input:JSON.stringify({cwd:root}),encoding:'utf8'})).hookSpecificOutput.additionalContext;
+ s.stage='INVALID\nSIMULATED_UNTRUSTED_NEW_LINE';s.milestone='x'.repeat(10000);put(root,'production/studio-state.json',s);let context=hook();assert.match(context,/could not be read/);assert.doesNotMatch(context,/SIMULATED_UNTRUSTED_NEW_LINE/);
+ s.stage='concept';s.current_work.story='SIMULATED\nmultiline'+ 'x'.repeat(10000);put(root,'production/studio-state.json',s);context=hook();assert.ok(context.length<2000);assert.doesNotMatch(context,/\n/);assert.match(context,/unverified summary/);
+});
+
+test('broad repair B02 preserves missing malformed timeout and package-import preparation failures',()=>{
+ for(const mode of ['missing','malformed','timeout','packages']){
+  const root=fixture(),original=fs.readFileSync(path.join(packageRoot,'scripts/fixtures/mock-editor.ps1'),'utf8'),marker="if ($method -eq 'CodexGameStudio.Editor.StudioBuild.Prepare') {";
+  const failure={missing:'exit 0',malformed:"'INVALID JSON' | Set-Content -LiteralPath (Arg '-studioPrepareReport');exit 0",timeout:'Start-Sleep -Seconds 10;exit 0',packages:"@{result='Succeeded';editor_version='6000.fixture'} | ConvertTo-Json | Set-Content -LiteralPath (Arg '-studioPrepareReport');'INVALID JSON' | Set-Content -LiteralPath (Arg '-studioPackageReport');exit 0"}[mode];
+  const launcher=put(root,'tools/unity/SIMULATED-prepare-failure.ps1',original.replace(marker,marker+'\n'+failure+'\n'));
+  const result=spawnSync(pwsh,['-NoProfile','-File',path.join(root,'tools/unity/prepare-unity.ps1'),'-ProjectPath',root,'-UnityPath',path.join(root,launcher),'-NodePath',process.execPath,'-TimeoutSeconds',mode==='timeout'?'1':'30'],{encoding:'utf8',timeout:60000,windowsHide:true});
+  assert.notEqual(result.status,0,mode);const attempts=state(root).evidence.map(id=>read(path.join(root,'production/evidence/'+id+'.json'))).filter(r=>r.kind==='preparation');assert.deepEqual(attempts.map(r=>r.result),['pending','failed'],mode+result.stdout+result.stderr);assert.equal(cli(root,'next').kind,'preparation');assert.equal(fs.existsSync(path.join(root,'production/.editor-writer.lock')),false);
+ }
+});
+
+test('broad repair B08 combined verification holds one lease through import build and both test modes',()=>{
+ const root=fixture(),original=fs.readFileSync(path.join(packageRoot,'scripts/fixtures/mock-editor.ps1'),'utf8'),marker="$root=Arg '-projectPath'";assert.ok(original.includes(marker));
+ const instrumented=original.replace(marker,marker+"\n$lease=Get-Content -Raw -LiteralPath (Join-Path $root 'production/.editor-writer.lock') | ConvertFrom-Json\n@{owner=$lease.owner} | ConvertTo-Json -Compress | Add-Content -LiteralPath (Join-Path $root 'production/mock-lease-events.jsonl')\n");
+ const launcher=put(root,'tools/unity/SIMULATED-lease-check.ps1',instrumented);
+ const result=spawnSync(pwsh,['-NoProfile','-File',path.join(root,'tools/unity/verify-project.ps1'),'-ProjectPath',root,'-UnityPath',path.join(root,launcher),'-NodePath',process.execPath],{encoding:'utf8',timeout:120000,windowsHide:true});assert.equal(result.status,0,result.stdout+result.stderr);
+ const events=fs.readFileSync(path.join(root,'production/mock-lease-events.jsonl'),'utf8').trim().split(/\r?\n/).map(line=>JSON.parse(line));assert.equal(events.length,4);assert.equal(new Set(events.map(event=>event.owner)).size,1);assert.match(events[0].owner,/batch-verify-/);assert.equal(fs.existsSync(path.join(root,'production/.editor-writer.lock')),false);
+});
+
+test('broad repair B02 retiring an interrupted preparation cannot remove its recheck duty',()=>{
+ const {root}=shippedFixture(),command=put(root,'production/runs/prepare-interrupted/command.json',{SIMULATED:true});
+ const attempt=newReceipt(root,{kind:'preparation',target:'project',owner:'SIMULATED',status:'draft',result:'pending',method:'automated',artifacts:[command],inputs:[command],details:{report:command},notes:'SIMULATED interrupted before engine launch'});assert.equal(cli(root,'ready-check').ok,false);
+ cli(root,'retire-evidence','--ids',attempt.id,'--approver','SIMULATED','--reason','SIMULATED approved damaged-attempt recovery','--confirm-user-approval');assert.equal(recoveryRechecks(root,state(root)).some(decision=>decision.criterion==='recheck:preparation'),true);assert.equal(cli(root,'ready-check').ok,false);
+});
+
+
+test('version 0.24.1 C03 actual installed bytes must satisfy the player size budget',()=>{
+ const root=fixture(),s=state(root);s.budgets.build_size_mb=1;put(root,'production/studio-state.json',s);
+ const oversized=build(root,{extras:{'Game_Data/large.bin':Buffer.alloc(2*1024*1024,42)}});
+ assert.throws(()=>evidence(root,'performance',{buildReceipt:oversized,patch:{metrics:{frame_time_p95_ms:10,memory_peak_mb:100,build_size_mb:0.5,startup_seconds:1}}}),/Actual installed player size/);
+ const small=build(root,{extras:{'Game_Data/small.bin':Buffer.alloc(16384,42)}});assert.deepEqual(validateReceipt(root,evidence(root,'performance',{buildReceipt:small}),{fresh:true}),[]);
+});
+test('version 0.24.1 C07 local package exports use physical identity for short and expanded paths',async()=>{
+ const {validatePackageExport}=await import('../assets/unity-project-template/tools/studio/package-identity.mjs');const root=fixture(),id='com.example.local',resolved=path.join(root,'ThirdParty/Local');put(root,'Packages/manifest.json',{dependencies:{[id]:'file:../ThirdParty/Local'}});put(root,'ThirdParty/Local/package.json',{name:id,version:'1.0.0'});
+ const relative=exportedPackages(root,[{name:id,version:'1.0.0',source:'local',resolved_path:fs.realpathSync.native(resolved)}]);
+ for(const p of [root,fs.realpathSync.native(root)])assert.equal(validatePackageExport(p,relative).packages[0].version,'1.0.0');
+ const other=fixture();put(other,'package.json',{name:id,version:'1.0.0'});const raw=read(path.join(root,relative));raw.packages[0].resolved_path=other;put(root,relative,raw);assert.throws(()=>validatePackageExport(root,relative),/location differs/);
+});
+test('version 0.24.1 C11 Windows builds reject truncated wrong-architecture and invalid-section images',()=>{
+ const root=fixture();for(const bytes of [Buffer.from('MZ'),simulatedPe({pe32:true}),(()=>{const bytes=simulatedPe();bytes.writeUInt32LE(999999,128+24+240+16);return bytes;})()])assert.throws(()=>build(root,{bytes}),/Windows x64|file format/);
+ const valid=build(root);assert.deepEqual(validateReceipt(root,valid,{fresh:true}),[]);
+});
+test('review T01 Unity rejects DLL-marked player entry points while retaining companion DLLs',async()=>{
+ const {assertWin64}=await import('../assets/unity-project-template/tools/studio/pe-payload.mjs');
+ const library=simulatedPe(),flags=library.readUInt32LE(0x3c)+22;library.writeUInt16LE(library.readUInt16LE(flags)|0x2000,flags);
+ const root=fixture(),before=state(root);assert.throws(()=>build(root,{bytes:library}),/DLL image cannot launch directly/);assert.deepEqual(state(root),before);
+ const control=build(root,{extras:{'UnityPlayer.dll':library}}),report=read(path.join(root,control.details.report)),companion=path.join(root,path.posix.dirname(report.output),'UnityPlayer.dll');
+ assert.equal(assertWin64(companion),true);assert.throws(()=>assertWin64(companion,{executable:true}),/DLL image cannot launch directly/);assert.deepEqual(validateReceipt(root,control,{fresh:true}),[]);assert.equal(cli(root,'candidate','--target',target,'--id',control.id).ok,true);
+ // Simulate an intact receipt admitted by an earlier version. Reading it must
+ // diagnose the entry-point defect without rewriting its original history.
+ const legacyRoot=fixture(),legacy=build(legacyRoot),oldReport=read(path.join(legacyRoot,legacy.details.report));put(legacyRoot,oldReport.output,library);legacy.artifacts.find(item=>item.path===oldReport.output).sha256=hash(path.join(legacyRoot,oldReport.output));
+ const relative='production/evidence/'+legacy.id+'.json';put(legacyRoot,relative,legacy);const saved=state(legacyRoot);saved.evidence_integrity[legacy.id]=hash(path.join(legacyRoot,relative));put(legacyRoot,'production/studio-state.json',saved);const original=fs.readFileSync(path.join(legacyRoot,relative),'utf8');
+ for(const fresh of [false,true])assert.ok(validateReceipt(legacyRoot,legacy,{fresh}).some(error=>error.includes('DLL image cannot launch directly')));assert.throws(()=>cli(legacyRoot,'candidate','--target',target,'--id',legacy.id),/file format|fresh passed/);assert.equal(fs.readFileSync(path.join(legacyRoot,relative),'utf8'),original);
+});
+// Select actual native collators without changing the host's language settings.
+// Every synchronous fixture action restores the default comparison afterward.
+function withFixtureCollation(locale,action){
+ const original=String.prototype.localeCompare;
+ String.prototype.localeCompare=function(other,locales,options){return original.call(this,other,locales??locale,options);};
+ try{return action();}finally{String.prototype.localeCompare=original;}
+}
+test('review V01 scenario target-list order preserves earlier approvals and observations without hiding coverage changes',()=>{
+ const root=fixture(),catalog=read(path.join(root,'production/quality-scenarios.json')),scenario=catalog.scenarios.find(item=>item.applies_to?.includes('player-journey')&&item.applies_to.length>1);assert.ok(scenario);const targets=[...scenario.applies_to],built=build(root),checked=evidence(root,'player-journey',{buildReceipt:built});
+ const args=['--approver','SIMULATED','--reason','SIMULATED agreed scenario coverage','--confirm-user-approval'];cli(root,'approve-requirements',...args);
+ // Construct the intact older representation in disposable records only.
+ const s=state(root),baseline=read(path.join(root,s.requirements_baseline.path));baseline.definitions.scenarios.find(item=>item.id===scenario.id).applies_to=targets;const singleton=baseline.definitions.scenarios.find(item=>item.applies_to.length===1&&item.applies_to[0]==='player-journey');assert.ok(singleton);singleton.applies_to='player-journey';put(root,s.requirements_baseline.path,baseline);s.requirements_baseline.sha256=hash(path.join(root,s.requirements_baseline.path));s.decisions.find(item=>item.id===s.requirements_baseline.approval).criterion='requirements:'+definitionHash(baseline.definitions);
+ const report=read(path.join(root,checked.details.report)),snapshot=read(path.join(root,report.requirements_snapshot));snapshot.definitions.scenarios.find(item=>item.id===scenario.id).applies_to=targets;snapshot.definitions.scenarios.find(item=>item.id===singleton.id).applies_to='player-journey';snapshot.requirements_hash=definitionHash(snapshot.definitions);report.requirements_hash=snapshot.requirements_hash;put(root,report.requirements_snapshot,snapshot);put(root,checked.details.report,report);for(const entries of [checked.artifacts,checked.inputs])for(const entry of entries)if([report.requirements_snapshot,checked.details.report].includes(entry.path))entry.sha256=hash(path.join(root,entry.path));const receiptPath='production/evidence/'+checked.id+'.json';put(root,receiptPath,checked);s.evidence_integrity[checked.id]=hash(path.join(root,receiptPath));put(root,'production/studio-state.json',s);
+ const retained=[s.requirements_baseline.path,report.requirements_snapshot,receiptPath],original=Object.fromEntries(retained.map(relative=>[relative,fs.readFileSync(path.join(root,relative),'utf8')])),originalState=fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8');
+ scenario.applies_to.reverse();put(root,'production/quality-scenarios.json',catalog);assert.deepEqual([...scenario.applies_to].sort(),[...targets].sort());assert.equal(cli(root,'requirements-check').ok,true);assert.equal(cli(root,'approve-requirements',...args).updated,false);assert.deepEqual(validateReceipt(root,checked,{fresh:true}),[]);assert.equal(cli(root,'verification-inputs','--snapshot',report.requirements_snapshot,'--report',checked.details.report).requirements_hash,snapshot.requirements_hash);assert.notEqual(cli(root,'next').kind,'requirements-choice');assert.equal(fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8'),originalState);
+ for(const relative of retained)assert.equal(fs.readFileSync(path.join(root,relative),'utf8'),original[relative]);
+ scenario.applies_to.push('regression');put(root,'production/quality-scenarios.json',catalog);assert.equal(cli(root,'requirements-check').ok,false);assert.ok(validateReceipt(root,checked,{fresh:true}).some(error=>error.includes('requirements changed')));assert.equal(cli(root,'verification-inputs','--snapshot',report.requirements_snapshot,'--report',checked.details.report).ok,false);assert.equal(cli(root,'next').kind,'requirements-choice');scenario.applies_to.pop();scenario.purpose+=' SIMULATED changed behavior';put(root,'production/quality-scenarios.json',catalog);assert.equal(cli(root,'requirements-check').ok,false);assert.ok(validateReceipt(root,checked,{fresh:true}).some(error=>error.includes('requirements changed')));assert.equal(fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8'),originalState);
+});
+test('review W01 invalid required scenario conditions cannot silently omit player checks',()=>{
+ const invalid=[{onlien:false},{online:'false'},{dimension:'SIMULATED-invalid-enum'},null,false,[],{online:null},{online:{}},{languages:['en']},{constructor:false}];
+ for(const when of invalid){
+  const root=fixture(),built=build(root),catalog=read(path.join(root,'production/quality-scenarios.json')),before=fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8');catalog.scenarios.push({id:'SIMULATED-required-conditional',required:true,when,applies_to:['player-journey'],purpose:'SIMULATED required actual player check'});put(root,'production/quality-scenarios.json',catalog);
+  const check=cli(root,'requirements-check');assert.equal(check.ok,false);assert.equal(check.invalid,true);assert.match(check.errors.join(' '),/invalid when condition/);
+  assert.throws(()=>evidence(root,'player-journey',{buildReceipt:built}),/invalid when condition/);assert.throws(()=>cli(root,'approve-requirements','--approver','SIMULATED','--reason','SIMULATED invalid plan must not be approved','--confirm-user-approval'),/invalid when condition/);assert.equal(fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8'),before);
+ }
+ const invalidTargets=[undefined,null,[],'player-journey',['player-joureny'],['build'],['concept-brief'],['player-journey','player-journey'],['player-journey',false]];
+ for(const applies_to of invalidTargets){
+  const root=fixture(),built=build(root),catalog=read(path.join(root,'production/quality-scenarios.json')),before=fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8');catalog.scenarios.push({id:'SIMULATED-required-route',required:true,applies_to,purpose:'SIMULATED required player scenario'});put(root,'production/quality-scenarios.json',catalog);const check=cli(root,'requirements-check');assert.equal(check.ok,false);assert.match(check.errors.join(' '),/invalid applies_to/);assert.throws(()=>evidence(root,'player-journey',{buildReceipt:built}),/invalid applies_to/);assert.equal(fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8'),before);
+ }
+ for(const required of [null,'false',0]){
+  const root=fixture(),built=build(root),catalog=read(path.join(root,'production/quality-scenarios.json'));catalog.scenarios.push({id:'SIMULATED-selection-flag',required,applies_to:['player-journey'],purpose:'SIMULATED selected scenario'});put(root,'production/quality-scenarios.json',catalog);assert.throws(()=>evidence(root,'player-journey',{buildReceipt:built}),/invalid required flag/);
+ }
+ const root=fixture(),built=build(root),catalog=read(path.join(root,'production/quality-scenarios.json')),known=catalog.scenarios.filter(item=>item.applies_to?.includes('player-journey')).map(item=>({id:item.id,expected:'SIMULATED',observed:'SIMULATED',result:'passed'})),conditional={id:'SIMULATED-valid-conditional',required:true,when:{online:true,dimension:'2d'},applies_to:['player-journey'],purpose:'SIMULATED conditional actual player check'};catalog.scenarios.push(conditional);put(root,'production/quality-scenarios.json',catalog);
+ const inactive=evidence(root,'player-journey',{buildReceipt:built,patch:{scenarios:known}});assert.deepEqual(validateReceipt(root,inactive,{fresh:true}),[]);
+ conditional.when={online:false,dimension:'2d'};put(root,'production/quality-scenarios.json',catalog);assert.ok(validateReceipt(root,inactive,{fresh:true}).some(error=>error.includes('requirements changed')));assert.throws(()=>evidence(root,'player-journey',{buildReceipt:built,patch:{scenarios:known}}),/missing required player scenario/);
+ const passed=evidence(root,'player-journey',{buildReceipt:built,patch:{scenarios:[...known,{id:conditional.id,expected:'SIMULATED',observed:'SIMULATED',result:'passed'}]}});assert.deepEqual(validateReceipt(root,passed,{fresh:true}),[]);
+ conditional.when={};put(root,'production/quality-scenarios.json',catalog);assert.throws(()=>evidence(root,'player-journey',{buildReceipt:built,patch:{scenarios:known}}),/missing required player scenario/);
+ // Deferred scenarios are not selected requirements. Invalid deferred drafts
+ // cannot hide a currently required scenario or certify an actual run.
+ conditional.required=false;conditional.when={SIMULATED_deferred_field:true};put(root,'production/quality-scenarios.json',catalog);assert.ok(evidence(root,'player-journey',{buildReceipt:built,patch:{scenarios:known}}).id);
+});
+test('review U01 portable source and approved requirements ignore native collation changes',()=>{
+ const {root,external}=externalFixture(),names=['I.cs','ı.cs','İ.cs','z.cs','ä.cs'];for(const name of names)put(external,'Runtime/'+name,'// SIMULATED '+name);
+ const built=withFixtureCollation('en',()=>build(root)),initial=sourceIdentity(root);
+ for(const locale of ['en','tr','sv'])withFixtureCollation(locale,()=>{assert.equal(sourceIdentity(root),initial);assert.deepEqual(validateReceipt(root,built,{fresh:true}),[]);});
+ const changed='Runtime/I.cs',old=fs.readFileSync(path.join(external,changed));put(external,changed,'// SIMULATED real source change');assert.notEqual(sourceIdentity(root),initial);assert.ok(validateReceipt(root,built,{fresh:true}).some(error=>error.includes('source snapshot is stale')));put(external,changed,old);assert.equal(sourceIdentity(root),initial);
+ const planning=fixture(),catalog=read(path.join(planning,'production/content-inventory.json'));for(const id of ['I-content','ı-content','İ-content','z-content','ä-content'])catalog.entries.push({...catalog.entries[0],id});put(planning,'production/content-inventory.json',catalog);
+ const args=['--approver','SIMULATED','--reason','SIMULATED approved finish line','--confirm-user-approval'];withFixtureCollation('en',()=>cli(planning,'approve-requirements',...args));
+ // Form a byte-checked earlier baseline with the previous English sort order.
+ const saved=state(planning),baseline=read(path.join(planning,saved.requirements_baseline.path)),english=new Intl.Collator('en');baseline.definitions.content.sort((a,b)=>english.compare(a.id,b.id));put(planning,saved.requirements_baseline.path,baseline);saved.requirements_baseline.sha256=hash(path.join(planning,saved.requirements_baseline.path));saved.decisions.find(item=>item.id===saved.requirements_baseline.approval).criterion='requirements:'+definitionHash(baseline.definitions);put(planning,'production/studio-state.json',saved);
+ const original=fs.readFileSync(path.join(planning,'production/studio-state.json'),'utf8'),originalBaseline=fs.readFileSync(path.join(planning,saved.requirements_baseline.path),'utf8');
+ for(const locale of ['en','tr','sv'])withFixtureCollation(locale,()=>{assert.equal(cli(planning,'requirements-check').ok,true);assert.equal(cli(planning,'approve-requirements',...args).updated,false);assert.notEqual(cli(planning,'next').kind,'requirements-choice');assert.equal(fs.readFileSync(path.join(planning,'production/studio-state.json'),'utf8'),original);assert.equal(fs.readFileSync(path.join(planning,saved.requirements_baseline.path),'utf8'),originalBaseline);});
+ catalog.entries.find(item=>item.id==='I-content').description='SIMULATED changed player-facing content';put(planning,'production/content-inventory.json',catalog);assert.equal(cli(planning,'requirements-check').ok,false);assert.equal(cli(planning,'next').kind,'requirements-choice');assert.equal(fs.readFileSync(path.join(planning,'production/studio-state.json'),'utf8'),original);
+});
+test('review U01 intact earlier verification and ownership tables stay valid while ordered changes still fail',()=>{
+ const english=new Intl.Collator('en'),sort=(items,key)=>items.sort((a,b)=>english.compare(a[key],b[key]));
+ function restamp(root,receipt,changed){
+  for(const entries of [receipt.artifacts,receipt.inputs])for(const entry of entries)if(changed.includes(entry.path))entry.sha256=hash(path.join(root,entry.path));
+  const relative='production/evidence/'+receipt.id+'.json';put(root,relative,receipt);const s=state(root);s.evidence_integrity[receipt.id]=hash(path.join(root,relative));put(root,'production/studio-state.json',s);return receipt;
+ }
+ const root=fixture(),catalog=read(path.join(root,'production/quality-scenarios.json'));for(const id of ['I-check','ı-check','İ-check'])catalog.scenarios.push({id,required:true,applies_to:['regression'],purpose:'SIMULATED locale portability scenario'});put(root,'production/quality-scenarios.json',catalog);
+ const content=read(path.join(root,'production/content-inventory.json'));for(const name of ['I.cs','ı.cs','İ.cs'])content.entries[0].paths.push(put(root,'Assets/_Game/Runtime/'+name,'// SIMULATED '+name));put(root,'production/content-inventory.json',content);
+ const built=build(root),bugs=['I-bug','ı-bug','İ-bug'].map(id=>({id,summary:'SIMULATED '+id,target,found_build_id:built.id,reproduction:['SIMULATED first action','SIMULATED second action'],expected:'SIMULATED expected result'}));put(root,'production/defects.json',{items:bugs});
+ const checked=evidence(root,'regression',{buildReceipt:built,patch:{covered_defect_ids:bugs.map(item=>item.id)}}),report=read(path.join(root,checked.details.report)),snapshot=read(path.join(root,report.requirements_snapshot));sort(snapshot.definitions.scenarios,'id');sort(snapshot.definitions.defects,'id');for(const item of snapshot.definitions.content)sort(item.files,'path');snapshot.requirements_hash=definitionHash(snapshot.definitions);report.requirements_hash=snapshot.requirements_hash;put(root,report.requirements_snapshot,snapshot);put(root,checked.details.report,report);restamp(root,checked,[report.requirements_snapshot,checked.details.report]);
+ const originalSnapshot=fs.readFileSync(path.join(root,report.requirements_snapshot),'utf8'),originalReceipt=fs.readFileSync(path.join(root,'production/evidence/'+checked.id+'.json'),'utf8');
+ for(const locale of ['en','tr','sv'])withFixtureCollation(locale,()=>{assert.deepEqual(validateReceipt(root,checked,{fresh:true}),[]);const result=cli(root,'verification-inputs','--snapshot',report.requirements_snapshot,'--report',checked.details.report);assert.equal(result.ok,true);assert.equal(result.requirements_hash,snapshot.requirements_hash);});
+ bugs[0].reproduction.reverse();put(root,'production/defects.json',{items:bugs});assert.ok(validateReceipt(root,checked,{fresh:true}).some(error=>error.includes('requirements changed')));assert.equal(cli(root,'verification-inputs','--snapshot',report.requirements_snapshot,'--report',checked.details.report).ok,false);bugs[0].reproduction.reverse();put(root,'production/defects.json',{items:bugs});assert.equal(fs.readFileSync(path.join(root,report.requirements_snapshot),'utf8'),originalSnapshot);assert.equal(fs.readFileSync(path.join(root,'production/evidence/'+checked.id+'.json'),'utf8'),originalReceipt);
+ const matrixRoot=fixture(),selected=state(matrixRoot);selected.profile.saves=true;put(matrixRoot,'production/studio-state.json',selected);saveFixture(matrixRoot);const saves=read(path.join(matrixRoot,'production/save-contract.json'));saves.fixtures=['I.json','ı.json','İ.json'].map(name=>put(matrixRoot,'production/save-fixtures/'+name,'SIMULATED copied save'));put(matrixRoot,'production/save-contract.json',saves);const hardware=read(path.join(matrixRoot,'production/hardware-matrix.json'));for(const id of ['I-pc','ı-pc','İ-pc'])hardware.profiles.push({...hardware.profiles[0],id});put(matrixRoot,'production/hardware-matrix.json',hardware);const matrixBuild=build(matrixRoot);
+ for(const kind of ['hardware','save-compatibility']){
+  const receipt=evidence(matrixRoot,kind,{buildReceipt:matrixBuild}),result=read(path.join(matrixRoot,receipt.details.report)),saved=read(path.join(matrixRoot,result.requirements_snapshot));if(saved.definitions.hardware)sort(saved.definitions.hardware.profiles,'id');if(saved.definitions.saves)sort(saved.definitions.saves.fixtures,'path');saved.requirements_hash=definitionHash(saved.definitions);result.requirements_hash=saved.requirements_hash;put(matrixRoot,result.requirements_snapshot,saved);put(matrixRoot,receipt.details.report,result);restamp(matrixRoot,receipt,[result.requirements_snapshot,receipt.details.report]);
+  for(const locale of ['en','tr','sv'])withFixtureCollation(locale,()=>assert.deepEqual(validateReceipt(matrixRoot,receipt,{fresh:true}),[]));
+  if(kind==='hardware'){hardware.profiles[0].configuration.memory_gb++;put(matrixRoot,'production/hardware-matrix.json',hardware);assert.ok(validateReceipt(matrixRoot,receipt,{fresh:true}).some(error=>error.includes('requirements changed')));hardware.profiles[0].configuration.memory_gb--;put(matrixRoot,'production/hardware-matrix.json',hardware);}else{saves.backup_policy+=' SIMULATED changed policy';put(matrixRoot,'production/save-contract.json',saves);assert.ok(validateReceipt(matrixRoot,receipt,{fresh:true}).some(error=>error.includes('requirements changed')));}
+ }
+ const rights=fixture(),owned=ownedAsset(rights,'Assets/_Game/Art/I.png'),paths=[owned.asset,...['ı.png','İ.png'].map(name=>put(rights,'Assets/_Game/Art/'+name,'SIMULATED owned '+name))],entry={...owned.ledger.entries[0],path:'Assets/_Game/Art',files:paths.map(file=>fileForTest(rights,file))};owned.ledger.entries=['I-owner','ı-owner','İ-owner'].map(id=>({...entry,id}));put(rights,'production/asset-ledger.json',owned.ledger);const rightsBuild=build(rights),audit=evidence(rights,'asset-audit',{buildReceipt:rightsBuild}),auditReport=read(path.join(rights,audit.details.report)),ownership=read(path.join(rights,auditReport.ownership_snapshot));
+ const hashes=['en','tr','sv'].map(locale=>withFixtureCollation(locale,()=>captureOwnership(rights,state(rights),rightsBuild.id).ownership_hash));assert.equal(new Set(hashes).size,1);
+ sort(ownership.definitions.entries,'id');for(const item of ownership.definitions.entries)sort(item.files,'path');ownership.ownership_hash=definitionHash(ownership.definitions);auditReport.ownership_hash=ownership.ownership_hash;put(rights,auditReport.ownership_snapshot,ownership);put(rights,audit.details.report,auditReport);restamp(rights,audit,[auditReport.ownership_snapshot,audit.details.report]);const originalOwnership=fs.readFileSync(path.join(rights,auditReport.ownership_snapshot),'utf8');
+ for(const locale of ['en','tr','sv'])withFixtureCollation(locale,()=>assert.deepEqual(validateReceipt(rights,audit,{fresh:true}),[]));owned.ledger.entries[0].license='SIMULATED changed restriction';put(rights,'production/asset-ledger.json',owned.ledger);assert.ok(validateReceipt(rights,audit,{fresh:true}).some(error=>error.includes('ownership facts changed')));assert.equal(fs.readFileSync(path.join(rights,auditReport.ownership_snapshot),'utf8'),originalOwnership);
+});
+test('version 0.24.1 C12 UTC validation rejects calendar overflow and preserves valid leap days',async()=>{
+ const {validUtc}=await import('../assets/unity-project-template/tools/studio/utc.mjs');for(const date of ['2026-02-30T00:00:00Z','2026-02-29T00:00:00Z','2026-04-31T00:00:00Z','2026-13-01T00:00:00Z','2026-01-01T24:00:00Z'])assert.equal(validUtc(date),false,date);
+ for(const date of ['2024-02-29T00:00:00Z','2026-01-01T23:59:59.123456Z'])assert.equal(validUtc(date),true,date);
+ const root=fixture();assert.throws(()=>evidence(root,'concept-brief',{patch:{reviewed_at:'2026-02-30T00:00:00Z'}}),/timestamp|review/);assert.deepEqual(validateReceipt(root,evidence(root,'concept-brief',{patch:{reviewed_at:'2024-02-29T00:00:00Z'}}),{fresh:true}),[]);
+});
+test('version 0.24.1 C13 descriptor errors produce bounded hook context without ancestor fallback',()=>{
+ const root=fixture(),outside=fixture(),child=path.join(root,'Nested');fs.mkdirSync(child);const marker=path.join(child,'Broken.uproject');fs.symlinkSync(outside,marker,process.platform==='win32'?'junction':'dir');try{const result=spawnSync(process.execPath,[path.join(packageRoot,'scripts/session-context.mjs')],{cwd:child,input:JSON.stringify({cwd:child}),encoding:'utf8',timeout:10000});assert.equal(result.status,0,result.stderr);const context=JSON.parse(result.stdout).hookSpecificOutput.additionalContext;assert.match(context,/project discovery failed/);assert.match(context,/do not use ancestor/);assert.doesNotMatch(context,/Unity state/);assert.ok(context.length<1000);assert.equal(result.stderr,'');}finally{fs.unlinkSync(marker);}
+});
+test('version 0.24.1 C14 Node and native output guards reject alternate streams before writing',()=>{
+ const root=fixture(),base='production/stream-test.json',stream=base+':hidden';put(root,base,'SIMULATED original');assert.throws(()=>cli(root,'snapshot','--out',stream),/project-relative/);assert.equal(fs.existsSync(path.join(root,stream)),false);assert.equal(fs.readFileSync(path.join(root,base),'utf8'),'SIMULATED original');
+ const script=put(root,'tools/unity/SIMULATED-path-guard.ps1','param($Root,$Relative)\n. "$PSScriptRoot/common.ps1"\nGet-StudioPath $Root $Relative\n'.replaceAll('\\n','\n'));
+ const result=spawnSync(pwsh,['-NoProfile','-File',path.join(root,script),'-Root',root,'-Relative',stream],{encoding:'utf8',timeout:30000});assert.notEqual(result.status,0);assert.match(result.stderr,/alternate data streams/);assert.equal(fs.readFileSync(path.join(root,base),'utf8'),'SIMULATED original');assert.equal(fs.existsSync(path.join(root,stream)),false);
+});
+
+test('hardening D05 equivalent physical roots keep package source and build freshness identical',()=>{
+ const root=fixture(),physical=fs.realpathSync.native(root),id='com.example.local',folder='Packages/Local/com.example.local';
+ put(root,'Packages/manifest.json',{dependencies:{[id]:'file:Local/com.example.local'}});
+ put(root,folder+'/package.json',{name:id,version:'1.0.0'});put(root,folder+'/Runtime.cs','// SIMULATED current code');
+ exportedPackages(root,[{name:id,version:'1.0.0',source:'local',resolved_path:fs.realpathSync.native(path.join(root,folder))}]);
+ assert.equal(sourceIdentity(root),sourceIdentity(physical));const built=build(root);
+ for(const alias of [root,physical])assert.deepEqual(validateReceipt(alias,built,{fresh:true}),[]);
+ put(root,folder+'/Runtime.cs','// SIMULATED changed code');for(const alias of [root,physical])assert.ok(validateReceipt(alias,built,{fresh:true}).some(error=>error.includes('source snapshot is stale')));
+});
+
+test('hardening D06 native build captures hidden companions and their real installed-byte budget',()=>{
+ const root=fixture(),s=state(root);s.budgets.build_size_mb=1;put(root,'production/studio-state.json',s);
+ const source=fs.readFileSync(path.join(packageRoot,'scripts/fixtures/mock-editor.ps1'),'utf8'),marker='[IO.File]::WriteAllBytes($output,$image)';assert.ok(source.includes(marker));
+ const stub=put(root,'production/runs/hidden-editor.ps1',source.replace(marker,marker+"\n$hiddenDir=Join-Path (Split-Path -Parent $output) 'HiddenData'\n[IO.Directory]::CreateDirectory($hiddenDir) | Out-Null\n$hidden=Join-Path $hiddenDir 'Payload.bin'\n[IO.File]::WriteAllBytes($hidden,[byte[]]::new(2097152))\n[IO.File]::SetAttributes($hidden,[IO.FileAttributes]::Hidden)\n[IO.File]::SetAttributes($hiddenDir,[IO.FileAttributes]::Hidden)\n"));
+ const result=spawnSync('pwsh',['-NoProfile','-File',path.join(root,'tools/unity/build-unity.ps1'),'-ProjectPath',root,'-UnityPath',path.join(root,stub),'-NodePath',process.execPath,'-BuildTarget',target,'-OutputPath','Builds/hidden/Game.exe','-Prepared'],{encoding:'utf8',timeout:60000,maxBuffer:8*1024*1024});assert.equal(result.status,0,result.stdout+result.stderr);
+ const built=state(root).evidence.map(id=>read(path.join(root,'production/evidence/'+id+'.json'))).find(r=>r.kind==='build'),report=read(path.join(root,built.details.report));
+ assert.ok(report.files.includes('Builds/hidden/HiddenData/Payload.bin'));assert.deepEqual(validateReceipt(root,built,{fresh:true}),[]);
+ assert.throws(()=>evidence(root,'performance',{buildReceipt:built}),/Actual installed player size/);
+ const larger=state(root);larger.budgets.build_size_mb=4;put(root,'production/studio-state.json',larger);
+ const performance=evidence(root,'performance',{buildReceipt:built});assert.deepEqual(validateReceipt(root,performance,{fresh:true}),[]);
+ assert.equal(createPackage(root,{id:built.id,out:'Builds/hidden-delivery'}).ok,true);
+});
+
+test('hardening D06 sealed builds reject unlisted and duplicate player inventory entries',()=>{
+ const root=fixture(),built=build(root,{extras:{'Game_Data/content.bin':'SIMULATED actual content'}}),file=path.join(root,built.details.report),original=fs.readFileSync(file),report=read(file);
+ put(root,path.posix.dirname(report.output)+'/Unlisted.bin','SIMULATED unlisted bytes');
+ assert.ok(validateReceipt(root,built,{fresh:true}).some(error=>error.includes('Complete actual player inventory')));assert.deepEqual(validateReceipt(root,built),[]);
+ fs.unlinkSync(path.join(root,path.posix.dirname(report.output),'Unlisted.bin'));assert.deepEqual(validateReceipt(root,built,{fresh:true}),[]);
+ put(root,built.details.report,{...report,files:[report.output,report.output]});
+ const counterfactual={...built,artifacts:built.artifacts.map(entry=>entry.path===built.details.report?{...entry,sha256:hash(file)}:entry)};
+ assert.ok(validateReceipt(root,counterfactual,{fresh:true}).some(error=>error.includes('Complete actual player inventory')));
+ fs.writeFileSync(file,original);assert.deepEqual(validateReceipt(root,built,{fresh:true}),[]);
+});
+
+test('hardening D07 Unity process ownership distinguishes dead original and recycled PID identities',async()=>{
+ const {ownerAlive}=await import('../assets/unity-project-template/tools/studio/process-owner.mjs'),old='2000-01-01T00:00:00Z',record={pid:process.pid,at:old};
+ assert.equal(ownerAlive(record,{inspect:()=>({exists:true,created_at:'2026-01-01T00:00:00Z'})}),false);
+ assert.equal(ownerAlive({pid:process.pid,at:now()},{inspect:()=>({exists:true,created_at:old})}),true);
+ assert.equal(ownerAlive(record,{inspect:()=>({exists:false})}),false);
+ assert.throws(()=>ownerAlive(record,{inspect:()=>{throw Error('SIMULATED unavailable');}}),/unavailable/);
+ assert.throws(()=>ownerAlive(record,{inspect:()=>({exists:true,created_at:'2026-02-30T00:00:00Z'})}),/Cannot verify/);
+});
+
+test('hardening D07 approved Unity lock recovery checks actual Windows process birth',()=>{
+ const root=fixture(),lease='production/.studio-write.lock';put(root,lease,{pid:process.pid,at:now()});
+ assert.throws(()=>cli(root,'recover-write-lock','--reason','SIMULATED live writer','--confirm-user-approval'),/still alive/);
+ put(root,lease,{pid:process.pid,at:'2000-01-01T00:00:00Z'});
+ const recovered=cli(root,'recover-write-lock','--reason','SIMULATED old owner is gone','--confirm-user-approval');assert.equal(recovered.recovered,true);assert.ok(fs.existsSync(path.join(root,recovered.backup)));assert.equal(fs.existsSync(path.join(root,lease)),false);
+ put(root,lease,{pid:2147483647,at:now()});assert.equal(cli(root,'recover-write-lock','--reason','SIMULATED dead PID','--confirm-user-approval').recovered,true);
+});
+
+test('hardening D09 installed and plugin session summaries bound labels and refuse invalid state',()=>{
+ const root=fixture(),s=state(root),runHook=(mode,file=path.join(root,'.codex/hooks/session-notes.mjs'))=>spawnSync(process.execPath,[file],{cwd:root,input:JSON.stringify({cwd:root,hook_event_name:mode,session_id:'SIMULATED-bounded'}),encoding:'utf8'});
+ s.milestone='SIMULATED '+ 'x'.repeat(12000);s.current_work.story='SIMULATED\nnew line\u0001';put(root,'production/studio-state.json',s);
+ const valid=runHook('SessionStart');assert.equal(valid.status,0,valid.stderr);const context=JSON.parse(valid.stdout).hookSpecificOutput.additionalContext;
+ assert.ok(context.length<=2400);assert.match(context,/Unverified saved summary/);assert.match(context,/validate and next/);assert.ok(!context.includes('\u0001'));
+ assert.equal(runHook('PreCompact').status,0);const note=path.join(root,'production/session-notes/SIMULATED-bounded.md'),saved=fs.readFileSync(note,'utf8');assert.ok(saved.length<=2400);
+ s.stage={invalid:'SIMULATED'};put(root,'production/studio-state.json',s);
+ for(const mode of ['SessionStart','PreCompact']){const result=runHook(mode);assert.equal(result.status,0);assert.match(JSON.parse(result.stdout).systemMessage,/invalid Unity state/);assert.equal(fs.readFileSync(note,'utf8'),saved);}
+ const plugin=runHook('SessionStart',path.join(packageRoot,'scripts/session-context.mjs'));assert.equal(plugin.status,0);assert.match(JSON.parse(plugin.stdout).hookSpecificOutput.additionalContext,/could not be read/);
+});
+
+test('hardening D09 installed session hook refuses oversized or hardlinked saved context',()=>{
+ const root=fixture(),stateFile=path.join(root,'production/studio-state.json'),original=fs.readFileSync(stateFile),runHook=()=>spawnSync(process.execPath,[path.join(root,'.codex/hooks/session-notes.mjs')],{cwd:root,input:JSON.stringify({cwd:root,hook_event_name:'PreCompact',session_id:'SIMULATED-invalid'}),encoding:'utf8'});
+ const oversized=state(root);oversized.milestone='x'.repeat(2*1024*1024);put(root,'production/studio-state.json',oversized);
+ let result=runHook();assert.equal(result.status,0);assert.match(JSON.parse(result.stdout).systemMessage,/too large/);assert.equal(fs.existsSync(path.join(root,'production/session-notes/SIMULATED-invalid.md')),false);
+ fs.writeFileSync(stateFile,original);const alias=path.join(root,'SIMULATED-state-alias.json');fs.linkSync(stateFile,alias);
+ try{result=runHook();assert.equal(result.status,0);assert.match(JSON.parse(result.stdout).systemMessage,/linked studio state/);}finally{fs.unlinkSync(alias);}
+});
+
+test('hardening E01 local package link guards run before physical coverage deduplication',()=>{
+ const root=fixture(),outside=fixture(),id='com.example.local',first=path.join(root,'Packages/Local/A'),second=path.join(root,'Packages/Local/B'),alias=path.join(outside,'ActivePackage');
+ for(const folder of [first,second]){put(folder,'package.json',{name:id,version:'1.0.0'});put(folder,'Runtime.cs','// SIMULATED '+path.basename(folder));}
+ put(root,'Packages/manifest.json',{dependencies:{[id]:'file:Local/A'}});exportedPackages(root,[{name:id,version:'1.0.0',source:'local',resolved_path:fs.realpathSync.native(first)}]);const original=sourceIdentity(root);
+ const rootAlias=path.join(outside,'ProjectAlias');fs.symlinkSync(root,rootAlias,'junction');try{assert.equal(sourceIdentity(rootAlias),original);}finally{fs.unlinkSync(rootAlias);}
+ put(root,'Packages/manifest.json',{dependencies:{[id]:'file:'+alias.replaceAll('\\','/')}});
+ for(const targetFolder of [first,second]){fs.symlinkSync(targetFolder,alias,'junction');try{assert.throws(()=>exportedPackages(root,[{name:id,version:'1.0.0',source:'local',resolved_path:alias}]),/Linked external package/);}finally{fs.unlinkSync(alias);}}
+ put(root,'Packages/manifest.json',{dependencies:{[id]:'file:Local/B'}});exportedPackages(root,[{name:id,version:'1.0.0',source:'local',resolved_path:fs.realpathSync.native(second)}]);assert.notEqual(sourceIdentity(root),original);
+});
+
+test('review X02 Unity writers hooks and batch roots retain a resolved selected project through aliases',async()=>{
+ const {findProject,findUnityProjectRoot}=await import('../assets/unity-project-template/tools/studio/project-root.mjs'),{rootFrom}=await import('../assets/unity-project-template/tools/studio/lib.mjs');
+ const selected=fixture(),other=fixture(),container=fixture(),alias=path.join(container,'LinkedProject'),first=state(selected),second=state(other);first.project.name='SIMULATED originally selected game';second.project.name='SIMULATED other game';put(selected,'production/studio-state.json',first);put(other,'production/studio-state.json',second);fs.symlinkSync(selected,alias,'junction');const physical=fs.realpathSync.native(selected),beforeOther=fs.readFileSync(path.join(other,'production/studio-state.json'),'utf8');
+ try{
+  assert.equal(findProject(alias).root,physical);assert.equal(findUnityProjectRoot(alias),physical);assert.equal(rootFrom(path.join(alias,'Assets/_Game')),physical);assert.equal(cli(alias,'record-decision','--kind','pivot','--gate','concept','--approver','SIMULATED','--reason','SIMULATED stable linked project').ok,true);assert.equal(state(selected).revision,1);
+  const foreign='SIMULATED another project writer';put(other,'production/.studio-write.lock',foreign);const open=fs.openSync;let changed=false,result;
+  try{fs.openSync=function(file,...args){const fd=open.call(this,file,...args);if(!changed&&args[0]==='wx'&&path.basename(String(file))==='.studio-write.lock'&&fs.realpathSync.native(path.dirname(file))===fs.realpathSync.native(path.join(selected,'production'))){assert.ok(fs.lstatSync(alias).isSymbolicLink());fs.unlinkSync(alias);fs.symlinkSync(other,alias,'junction');changed=true;}return fd;};result=cli(alias,'record-decision','--kind','pivot','--gate','concept','--approver','SIMULATED','--reason','SIMULATED decision after another alias owner retargets');}finally{fs.openSync=open;}
+  assert.equal(changed,true);assert.equal(result.ok,true);assert.equal(state(selected).revision,2);assert.equal(state(selected).project.name,first.project.name);assert.equal(fs.readFileSync(path.join(other,'production/studio-state.json'),'utf8'),beforeOther);assert.equal(fs.readFileSync(path.join(other,'production/.studio-write.lock'),'utf8'),foreign);assert.equal(fs.existsSync(path.join(selected,'production/.studio-write.lock')),false);
+  fs.unlinkSync(alias);fs.symlinkSync(selected,alias,'junction');const beforeHook=fs.readFileSync(path.join(selected,'production/studio-state.json'),'utf8'),session='SIMULATED-linked-root';const hook=spawnSync(process.execPath,[path.join(selected,'.codex/hooks/session-notes.mjs')],{cwd:container,input:JSON.stringify({cwd:alias,hook_event_name:'PreCompact',session_id:session}),encoding:'utf8'});assert.equal(hook.status,0,hook.stderr);assert.match(fs.readFileSync(path.join(selected,'production/session-notes/'+session+'.md'),'utf8'),/Unverified saved summary/);assert.equal(fs.existsSync(path.join(other,'production/session-notes/'+session+'.md')),false);assert.equal(fs.readFileSync(path.join(selected,'production/studio-state.json'),'utf8'),beforeHook);
+  if(shellAvailable){const script=put(container,'production/SIMULATED-batch-root.ps1',"param([string]$Common,[string]$ProjectPath)\n. $Common\nGet-StudioRoot $ProjectPath | ConvertTo-Json -Compress\n"),resolved=JSON.parse(execFileSync(pwsh,['-NoProfile','-File',path.join(container,script),'-Common',path.join(selected,'tools/unity/common.ps1'),'-ProjectPath',alias],{encoding:'utf8',windowsHide:true}));assert.notEqual(path.resolve(resolved),path.resolve(alias));assert.equal(fs.realpathSync.native(resolved),physical);}
+  const legacy=fixture();fs.unlinkSync(path.join(legacy,'Packages/manifest.json'));fs.unlinkSync(path.join(legacy,'ProjectSettings/ProjectVersion.txt'));fs.unlinkSync(alias);fs.symlinkSync(legacy,alias,'junction');assert.equal(findProject(alias).engine,'Unity');assert.equal(rootFrom(alias),fs.realpathSync.native(legacy));assert.equal(cli(alias,'record-decision','--kind','pivot','--gate','concept','--approver','SIMULATED','--reason','SIMULATED existing state-only root').ok,true);
+  const unreal=fixture();fs.unlinkSync(path.join(unreal,'Packages/manifest.json'));fs.unlinkSync(path.join(unreal,'ProjectSettings/ProjectVersion.txt'));put(unreal,'Fixture.uproject',{FileVersion:3});fs.unlinkSync(alias);fs.symlinkSync(unreal,alias,'junction');assert.equal(findProject(alias).engine,'Unreal');assert.equal(findProject(alias).root,fs.realpathSync.native(unreal));assert.equal(findUnityProjectRoot(alias),null);assert.throws(()=>cli(alias,'record-decision','--kind','pivot','--gate','concept','--approver','SIMULATED','--reason','SIMULATED wrong-engine boundary'),/Unity tools require.*Unreal/);assert.equal(state(unreal).revision,0);
+ }finally{fs.unlinkSync(alias);}
+});
+
+test('review X03 CLI discovery compares physical project identities and refuses unknown reported paths',{skip:!shellAvailable},()=>{
+ const root=fixture(),other=fixture(),container=fixture(),alias=path.join(container,'LinkedProject'),physical=fs.realpathSync.native(root);fs.symlinkSync(root,alias,'junction');const marker="$project=$argsFromCaller[[Array]::IndexOf($argsFromCaller,'--project-path')+1]",source=fs.readFileSync(path.join(packageRoot,'scripts/fixtures/mock-cli.ps1'),'utf8');assert.ok(source.includes(marker));const mock=put(container,'production/SIMULATED-reported-cli.ps1',source.replace(marker,'$project=$env:STUDIO_MOCK_REPORTED_PROJECT'));
+ const inspect=(script,project,reported,extra={})=>JSON.parse(execFileSync(pwsh,['-NoProfile','-File',path.join(root,'tools/unity/'+script),'-ProjectPath',project,'-UnityCliPath',path.join(container,mock),'-SkipOnline'],{cwd:root,encoding:'utf8',windowsHide:true,env:{...process.env,STUDIO_MOCK_REPORTED_PROJECT:reported,...extra}}));const before=fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8'),beforeOther=fs.readFileSync(path.join(other,'production/studio-state.json'),'utf8');
+ try{
+  for(const requested of [physical,alias])for(const reported of [physical,alias]){const result=inspect('check-cli.ps1',requested,reported);assert.equal(result.editor_connected,true,JSON.stringify(result));assert.equal(result.next_path,'cli');assert.equal(fs.realpathSync.native(result.project_path),physical);assert.notEqual(path.resolve(result.project_path),path.resolve(alias));}
+  for(const reported of [fs.realpathSync.native(other),path.join(root,'SIMULATED-missing'),'.'])assert.equal(inspect('check-cli.ps1',alias,reported).editor_connected,false,reported);assert.equal(inspect('check-cli.ps1',alias,physical,{STUDIO_MOCK_CLI_FAILURE:'1'}).editor_connected,false);
+  const discovered=inspect('check-integrations.ps1',alias,physical);assert.equal(discovered.cli.editor_connected,true);assert.equal(fs.realpathSync.native(discovered.cli.project_path),physical);assert.equal(discovered.mcp.connection,'unverified-use-Codex-session-handshake');assert.equal(fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8'),before);assert.equal(fs.readFileSync(path.join(other,'production/studio-state.json'),'utf8'),beforeOther);
+ }finally{fs.unlinkSync(alias);}
+});
+
+test('review Y01 empty story lists cannot approve acceptance while real criteria retain history',()=>{
+ const {root}=shippedFixture({stopGate:'prototype'}),trace=read(path.join(root,'production/traceability.json'));delete trace.items[0].player_acceptance;put(root,'production/traceability.json',trace);const story=trace.items[0].stories[0],before=fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8');
+ const empty=['','  - ','  * ','  + ','  1. ','  2) ','  - [ ]','  * [x]','  1. [X]','  - <!-- SIMULATED fill later -->','  - [ ] <!-- SIMULATED fill later -->','  - - ','TODO','  - TBD','  - unknown'];
+ for(const body of empty){
+  const markdown='# SIMULATED draft\n\n- Acceptance criteria:\n'+body+'\n- Evidence paths:\n';put(root,story,markdown);assert.deepEqual(storyAcceptance(markdown),[],body);assert.equal(cli(root,'requirements-check').incomplete,true,body);assert.ok(cli(root,'gate-check','--gate','vertical-slice').issues.some(issue=>issue.kind==='acceptance'),body);assert.equal(cli(root,'next').kind,'acceptance-repair');assert.throws(()=>approve(root,'vertical-slice'),/acceptance|criteria/i);assert.throws(()=>cli(root,'approve-requirements','--approver','SIMULATED','--reason','SIMULATED empty draft','--confirm-user-approval'),/acceptance|criteria/i);assert.equal(fs.readFileSync(path.join(root,'production/studio-state.json'),'utf8'),before);
+ }
+ for(const [body,expected]of [['SIMULATED retry restarts the level.','SIMULATED retry restarts the level.'],['  - [ ] SIMULATED retry restarts the level.','- [ ] SIMULATED retry restarts the level.'],['  1. SIMULATED retry restarts the level.','1. SIMULATED retry restarts the level.'],['  - <!-- SIMULATED note -->\n  - SIMULATED retry works.','- - SIMULATED retry works.']]){const markdown='- Acceptance criteria:\n'+body+'\n- Evidence paths:\n';put(root,story,markdown);assert.deepEqual(storyAcceptance(markdown),[expected]);assert.equal(cli(root,'requirements-check').ok,true);}
+ const early=fixture(),draft=read(path.join(early,'production/traceability.json'));delete draft.items[0].player_acceptance;draft.items[0].stories=[put(early,'production/stories/draft.md','- Acceptance criteria:\n  - [ ]\n- Evidence paths:\n')];put(early,'production/traceability.json',draft);assert.equal(cli(early,'requirements-check').ok,true);assert.deepEqual(validateState(early,state(early)),[]);
+ const stable=shippedFixture({storyText:'# SIMULATED story\n\n## Acceptance criteria\n\n- [ ] SIMULATED retry restarts the level.\n\n## Notes\nSIMULATED notes'}),baseline=state(stable.root).requirements_baseline,baselineBytes=fs.readFileSync(path.join(stable.root,baseline.path)),stateBytes=fs.readFileSync(path.join(stable.root,'production/studio-state.json')),receiptFile=path.join(stable.root,'production/evidence/'+stable.journey.id+'.json'),receiptBytes=fs.readFileSync(receiptFile);
+ assert.equal(cli(stable.root,'requirements-check').ok,true);assert.equal(cli(stable.root,'ready-check').ok,true);assert.deepEqual(validateReceipt(stable.root,stable.journey,{fresh:true}),[]);assert.deepEqual(state(stable.root).requirements_baseline,baseline);assert.deepEqual(fs.readFileSync(path.join(stable.root,baseline.path)),baselineBytes);assert.deepEqual(fs.readFileSync(path.join(stable.root,'production/studio-state.json')),stateBytes);assert.deepEqual(fs.readFileSync(receiptFile),receiptBytes);
 });

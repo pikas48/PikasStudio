@@ -1,14 +1,16 @@
-import {digest} from './records.mjs';
+import {digest,unsafeRecordKey} from './records.mjs';
+import {validUtc} from './utc.mjs';
 
 export const stages = ['concept','preproduction','prototype','vertical-slice','production','alpha','beta','release-candidate','ship-ready','shipment-ready','launch','live','complete'];
 export const kinds = ['vision','design','foundation','prototype','slice','feature','content','compile','build','automation','performance','hardware','localization','accessibility','rights','input-resolution','save','online','purchases','privacy','signing','prerequisites','install','journey','package','distribution','support'];
 export const runtimeKinds = new Set(['slice','feature','content','performance','hardware','localization','accessibility','save','online','purchases','privacy','prerequisites','install','journey','package','distribution','support']);
 export const methods = ['review','human','automated'];
 export function need(condition, message) { if (!condition) throw Error(message); }
+export const windowsOS=value=>typeof value==='string'&&/\bWindows\b/i.test(value)&&!(/\b(?:Linux|Ubuntu|Debian|macOS|Darwin|Android|iOS)\b/i.test(value))&&!(/\b(?:not|non|no)[\s-]+(?:a\s+)?Windows\b/i.test(value));
 export function text(value, label) { need(typeof value === 'string' && value.trim().length > 0, label + ' needs concrete text'); }
 export function list(value, label, {empty = false} = {}) { need(Array.isArray(value) && (empty || value.length), label + ' needs a list'); }
 export function unique(values, label) { need(new Set(values).size === values.length, label + ' contains duplicates'); }
-export function timestamp(value, label) { need(typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value) && Number.isFinite(Date.parse(value)) && Date.parse(value) <= Date.now() + 2000, label + ' needs an observed UTC time, not a future date'); }
+export function timestamp(value, label) { need(validUtc(value) && Date.parse(value) <= Date.now() + 2000, label + ' needs an observed UTC time, not a future date'); }
 export function identifier(value) { need(typeof value === 'string' && /^[a-z][a-z0-9-]{0,95}$/.test(value), 'Use a stable lower-case identifier'); }
 export const planHash = plan => digest(plan);
 export function scopeHash(plan){
@@ -39,6 +41,14 @@ export function minimumAffected(before,after){
 }
 export function validatePlan(plan) {
   need(plan && plan.schema_version === 1 && plan.engine === 'Unreal' && !plan.example_only, 'An actual Unreal plan is required; do not initialize from the unchanged example');
+  function checkKeys(value){
+    if(!value||typeof value!=='object')return;
+    for(const key of Object.keys(value)){
+      need(!unsafeRecordKey(key),'Unsupported protected plan key: '+key);
+      checkKeys(value[key]);
+    }
+  }
+  checkKeys(plan);
   for (const key of ['project_name','engine_version']) text(plan[key], key);
   const p = plan.profile;
   need(p && p.platform === 'Win64' && ['blueprint','cpp','hybrid'].includes(p.project_type), 'Select an actual Win64 Blueprint/C++/hybrid project');
@@ -76,9 +86,9 @@ export function validatePlan(plan) {
   }
   unique(acceptance,'Required acceptance IDs');
   list(plan.tests,'Named Automation coverage'); unique(plan.tests.map(item=>item.name),'Automation test names');
-  for(const entry of plan.tests){text(entry.name,'Full Automation test name');need(!/[+;"\r\n]/.test(entry.name),'Automation names must not contain console commands');list(entry.covers,'Test acceptance coverage');need(entry.covers.every(value=>acceptance.includes(value)),'Tests must cover selected acceptance IDs');}
+  for(const entry of plan.tests){text(entry.name,'Full Automation test name');need(!/[+,;"\r\n]/.test(entry.name),'Automation names must not contain console commands');list(entry.covers,'Test acceptance coverage');need(entry.covers.every(value=>acceptance.includes(value)),'Tests must cover selected acceptance IDs');}
   list(plan.hardware,'Windows hardware profiles'); unique(plan.hardware.map(item=>item.id),'Hardware profiles');
-  for(const item of plan.hardware){identifier(item.id);list(item.roles,'Hardware role');need(item.roles.every(role=>['minimum','recommended'].includes(role)),'Unknown hardware role');for(const field of ['os','cpu','gpu','memory','resolution','settings','input'])text(item[field],field);}
+  for(const item of plan.hardware){identifier(item.id);list(item.roles,'Hardware role');need(item.roles.every(role=>['minimum','recommended'].includes(role)),'Unknown hardware role');for(const field of ['os','cpu','gpu','memory','resolution','settings','input'])text(item[field],field);need(windowsOS(item.os),'Hardware profiles must identify Windows');}
   need(['minimum','recommended'].every(role=>plan.hardware.some(item=>item.roles.includes(role))),'Minimum and recommended Windows profiles are required');
   return plan;
 }

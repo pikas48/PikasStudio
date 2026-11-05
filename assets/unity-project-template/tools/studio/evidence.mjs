@@ -1,16 +1,18 @@
 import fs from 'node:fs';
+import {assertWin64} from './pe-payload.mjs';
+import {payloadFiles} from './payload-files.mjs';
 import {inspectFile} from './inspect.mjs';
 import {validateDelivery} from './delivery.mjs';
 import path from 'node:path';
-import {buildPlan,observationRequirements,definitionHash,hardwareDefinition,hardwareConfiguration,languageDefinition} from './requirements.mjs';
+import {buildPlan,verificationRequirementsMatch,definitionHash,hardwareDefinition,hardwareConfiguration,languageDefinition} from './requirements.mjs';
 import {validateRun,validateReviewTime,validateSupportReview,utc} from './verification.mjs';
 import {validateOwnershipReview} from './ownership.mjs';
 import {validateSignedCopy,validateSignatureObservation} from './signing.mjs';
 
-export const evidenceKinds = ['concept-brief','technical-plan','scope-estimate','prototype-decision','build','automated-tests','tests-editmode','tests-playmode','prototype-playtest','slice-playtest','performance','feature-complete','player-journey','content-complete','regression','accessibility','asset-audit','hardware','release-readiness','rollback','package-verification','distribution-verification','support-plan','support-review','save-compatibility','network-security','localization','privacy','monetization','signing'];
+export const evidenceKinds = ['preparation','concept-brief','technical-plan','scope-estimate','prototype-decision','build','automated-tests','tests-editmode','tests-playmode','prototype-playtest','slice-playtest','performance','feature-complete','player-journey','content-complete','regression','accessibility','asset-audit','hardware','release-readiness','rollback','package-verification','distribution-verification','support-plan','support-review','save-compatibility','network-security','localization','privacy','monetization','signing'];
 export const observationKinds = ['prototype-playtest','slice-playtest','player-journey','regression','accessibility','hardware','package-verification','distribution-verification','save-compatibility','network-security','localization','monetization','signing','rollback'];
 export const executionKinds = ['build','automated-tests','tests-editmode','tests-playmode','performance',...observationKinds];
-export const nonWaivable = ['build','automated-tests','prototype-playtest','slice-playtest','player-journey','final-human-playtest','package-verification','distribution-verification'];
+export const nonWaivable = ['preparation','build','automated-tests','prototype-playtest','slice-playtest','player-journey','final-human-playtest','package-verification','distribution-verification'];
 const nonempty = value => typeof value === 'string' && !!value.trim();
 
 // These checks establish evidence structure and artifact identity. A person or tool
@@ -31,6 +33,11 @@ export function validateEvidence(root, receipt, ctx) {
   try { report = ctx.read(ctx.inside(root, receipt.details.report)); }
   catch (error) { fail('structured JSON report is unreadable: ' + error.message); return errors; }
   if (report.schema_version !== 1 || report.type !== receipt.kind || report.target !== receipt.target) fail('report schema, type, or target differs from receipt');
+  if(receipt.kind==='preparation'){
+    if(receipt.method!=='automated'||receipt.target!=='project'||report.result!=='Succeeded'||!nonempty(report.editor_version)||!utc(report.started_at)||!utc(report.finished_at)||Date.parse(report.finished_at)<Date.parse(report.started_at)||Date.parse(report.finished_at)>Date.parse(receipt.recorded_at)+2000)fail('Preparation needs actual successful import/compile completion and timing');
+    try{const state=ctx.read(ctx.inside(root,'production/studio-state.json')),started=ctx.read(ctx.inside(root,'production/evidence/'+report.preparation_start+'.json'));if(!state.evidence.includes(started.id)||started.kind!=='preparation'||started.status!=='draft'||started.details.report!==report.command||Date.parse(report.started_at)+2000<Date.parse(started.recorded_at))fail('Preparation completion must match its registered start');if(!requireArtifact(report.command))fail('Preparation command must be retained');}catch{fail('Preparation start is missing or invalid');}
+    return errors;
+  }
   if (execution && report.source_hash !== receipt.source_hash) fail('report source fingerprint differs from receipt');
   if(execution)validateRun(root,receipt,report,ctx,requireArtifact,fail);
   for(const key of ['covered_feature_ids','covered_content_ids','covered_defect_ids'])if(report[key]!==undefined&&(!Array.isArray(report[key])||report[key].some(id=>!nonempty(id))||new Set(report[key]).size!==report[key].length))fail(key+' must be a unique list of IDs');
@@ -63,21 +70,17 @@ export function validateEvidence(root, receipt, ctx) {
     if(ctx.fresh&&(!Array.isArray(report.asset_dependencies)||report.asset_dependencies.some(file=>typeof file!=='string'||!file.startsWith('Assets/')&&!file.startsWith('Packages/')||file.includes('\\')||file.split('/').some(part=>!part||part==='.'||part==='..'))||new Set(report.asset_dependencies).size!==report.asset_dependencies.length))fail('build needs its actual canonical asset dependency list');
     if(ctx.fresh&&(!Array.isArray(report.plugin_dependencies)||report.plugin_dependencies.some(file=>typeof file!=='string'||!file.startsWith('Assets/')&&!file.startsWith('Packages/')||file.includes('\\')||file.split('/').some(part=>!part||part==='.'||part==='..')||!report.asset_dependencies?.includes(file))||new Set(report.plugin_dependencies).size!==report.plugin_dependencies.length))fail('build needs its actual canonical Windows plugin dependency list, included in asset dependencies');
     for (const file of report.files || []) requireArtifact(file);
+    if(ctx.fresh&&Array.isArray(report.files)&&nonempty(report.output))try{
+      const prefix=path.posix.dirname(report.output)+'/',actual=payloadFiles(ctx.inside(root,path.posix.dirname(report.output)),ctx.hash),names=report.files.map(file=>typeof file==='string'?file.toLowerCase():null);
+      if(new Set(names).size!==names.length||report.files.some(file=>typeof file!=='string'||!file.startsWith(prefix)||file.includes('\\')||file.split('/').some(part=>!part||part==='.'||part==='..'))||actual.length!==report.files.length||actual.some(file=>!report.files.includes(prefix+file.path)||receipt.artifacts.find(entry=>entry.path===prefix+file.path)?.sha256!==file.sha256))fail('Complete actual player inventory differs from the build report');
+    }catch(error){fail('Cannot validate complete player inventory: '+error.message);}
     if(report.signing)validateSignedCopy(root,receipt,report,ctx,requireArtifact,fail);
-    const format=receipt.target==='StandaloneWindows64'?[file=>file===report.output&&/\.exe$/i.test(file),bytes=>bytes.subarray(0,2).toString()==='MZ']:null;
-    if (!format || receipt.target !== 'StandaloneWindows64') fail('This template supports Windows 64-bit builds only');
-    else {
-      const file = report.files?.find(format[0]);
-      if (!file || !requireArtifact(file)) fail('target player entry point is missing');
-      else try {
-        const fd = fs.openSync(ctx.inside(root,file),'r');
-        try { const bytes=Buffer.alloc(1024),count=fs.readSync(fd,bytes,0,bytes.length,0); if (!format[1](bytes.subarray(0,count))) fail('player entry point has an unexpected file format'); }
-        finally { fs.closeSync(fd); }
-      } catch (error) { fail('player entry point is unreadable: '+error.message); }
-    }
+    if(receipt.target!=='StandaloneWindows64')fail('This template supports Windows 64-bit builds only');
+    else if(!report.files?.includes(report.output)||! /\.exe$/i.test(report.output||'')||!requireArtifact(report.output))fail('target player entry point is missing');
+    else try{assertWin64(ctx.inside(root,report.output),{executable:true});}catch(error){fail('player entry point has an unexpected Windows x64 file format: '+error.message);}
   } else if (receipt.kind === 'automated-tests' || receipt.kind.startsWith('tests-')) {
     if (receipt.method !== 'automated') fail('test evidence must be automated');
-    if(ctx.fresh){const state=ctx.read(ctx.inside(root,'production/studio-state.json'));if(report.requirements_hash!==definitionHash(observationRequirements(root,state,receipt.kind,report)))fail('covered feature/content/bug requirements changed or were not captured before these tests');}
+    if(ctx.fresh){const state=ctx.read(ctx.inside(root,'production/studio-state.json'));if(!verificationRequirementsMatch(root,state,receipt.kind,report))fail('covered feature/content/bug requirements changed or were not captured before these tests');}
     const modes = report.modes || [];
     const expected = receipt.kind === 'automated-tests' ? ['editmode','playmode'] : [receipt.kind.slice(6)];
     if(Array.isArray(report.coverage))for(const item of report.coverage)if(!expected.includes(item.mode))fail('coverage mode is not part of this test run');
@@ -96,16 +99,20 @@ export function validateEvidence(root, receipt, ctx) {
       } catch (error) { fail('cannot inspect NUnit results: '+error.message); }
     }
   } else if (receipt.kind === 'performance') {
-    if(ctx.fresh){const state=ctx.read(ctx.inside(root,'production/studio-state.json'));if(report.requirements_hash!==definitionHash(observationRequirements(root,state,receipt.kind,report)))fail('performance requirements changed or were not captured before this run');}
+    if(ctx.fresh){const state=ctx.read(ctx.inside(root,'production/studio-state.json'));if(!verificationRequirementsMatch(root,state,receipt.kind,report))fail('performance requirements changed or were not captured before this run');}
     if (!['automated','observed'].includes(receipt.method) || report.runtime!=='player') fail('performance must measure a built player');
     if (!nonempty(report.scenario) || !nonempty(report.hardware)) fail('performance needs scenario and target hardware');
     if (!Array.isArray(report.measurements) || !report.measurements.length) fail('performance needs raw measurement artifacts');
     for (const file of report.measurements || []) requireArtifact(file);
     const state=ctx.read(ctx.inside(root,'production/studio-state.json'));
+    const candidate=ctx.read(ctx.inside(root,'production/evidence/'+receipt.build_id+'.json')),candidateReport=ctx.read(ctx.inside(root,candidate.details.report));
+    const playerBytes=ctx.fresh?payloadFiles(ctx.inside(root,path.posix.dirname(candidateReport.output)),ctx.hash).reduce((sum,file)=>sum+file.size,0):[...new Set(candidateReport.files||[])].reduce((sum,file)=>sum+fs.statSync(ctx.inside(root,file)).size,0);
+    const sizeLimit=(ctx.fresh?state.budgets:report.budgets)?.build_size_mb;
+    if(!Number.isFinite(sizeLimit)||playerBytes>sizeLimit*1024*1024)fail('Actual installed player size exceeds the approved build-size budget');
     const metrics={frame_time_ms:'frame_time_p95_ms',memory_mb:'memory_peak_mb',build_size_mb:'build_size_mb',loading_seconds:'startup_seconds'};
     for (const [budget,metric] of Object.entries(metrics)) {
       const value=report.metrics?.[metric],limit=ctx.fresh?state.budgets[budget]:report.budgets?.[budget];
-      if (!Number.isFinite(value) || value<0 || !Number.isFinite(limit) || limit<=0 || value>limit) fail('missing or exceeded performance budget: '+budget);
+      if (!Number.isFinite(value) || value<=0 || !Number.isFinite(limit) || limit<=0 || value>limit) fail('missing or exceeded performance budget: '+budget);
     }
   } else if (observationKinds.includes(receipt.kind)) {
     if (!nonempty(report.observer) || !utc(report.observed_at) || !nonempty(report.environment)) fail('observation needs observer, timestamp, and environment');
@@ -121,7 +128,7 @@ export function validateEvidence(root, receipt, ctx) {
       const catalog=ctx.read(ctx.inside(root,'production/quality-scenarios.json'));
       const profile=ctx.read(ctx.inside(root,'production/studio-state.json')).profile;
       const state=ctx.read(ctx.inside(root,'production/studio-state.json'));
-      if(report.requirements_hash!==definitionHash(observationRequirements(root,state,receipt.kind,report)))fail('player requirements changed or were not captured before this check; repeat the affected observation');
+      if(!verificationRequirementsMatch(root,state,receipt.kind,report))fail('player requirements changed or were not captured before this check; repeat the affected observation');
       for (const scenario of catalog.scenarios||[]) if (scenario.required!==false && (!scenario.when||Object.entries(scenario.when).every(([key,value])=>profile[key]===value)) && scenario.applies_to?.includes(receipt.kind) && !report.scenarios?.some(s=>s.id===scenario.id&&s.result==='passed')) fail('missing required player scenario: '+scenario.id);
       if(['hardware','localization'].includes(receipt.kind)){
         const hardware=receipt.kind==='hardware',key=hardware?'hardware_results':'language_results',idKey=hardware?'profile_id':'language';

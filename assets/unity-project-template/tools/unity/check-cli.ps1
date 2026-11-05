@@ -2,7 +2,9 @@
 [CmdletBinding()]
 param([Parameter(Mandatory)][string]$ProjectPath,[string]$UnityCliPath='unity',[switch]$SkipOnline)
 $ErrorActionPreference='Stop'
-$root=(Resolve-Path -LiteralPath $ProjectPath).Path
+. "$PSScriptRoot/common.ps1"
+$root=[IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath((Resolve-Path -LiteralPath $ProjectPath).Path))
+$root=Get-StudioPhysicalDirectory $root
 $result=[ordered]@{project_path=$root;checked_at=[DateTime]::UtcNow.ToString('o');cli_available=$false;cli_path=$null;cli_version=$null;channel=$null;latest_version=$null;latest_status='unknown';latest_source='https://docs.unity.com/en-us/unity-cli/release-notes';editor_connected=$false;editor_status=$null;next_path='mcp-or-batch';notes=@()}
 function Invoke-CliRead([string[]]$Arguments) {
  $info=[Diagnostics.ProcessStartInfo]::new()
@@ -27,7 +29,7 @@ function Find-ConnectedProject($Value) {
  if ($Value -isnot [pscustomobject]) { return $false }
  $project=if ($Value.projectPath) { $Value.projectPath } elseif ($Value.project_path) { $Value.project_path } elseif ($Value.project.path) { $Value.project.path } else { $null }
  if ($project) {
-  try { $same=[IO.Path]::GetFullPath($project).TrimEnd('/','\') -eq $root.TrimEnd('/','\') } catch { $same=$false }
+  try { $same=$project -is [string] -and [IO.Path]::IsPathRooted($project) -and (Get-StudioPhysicalDirectory $project).Equals($root,[StringComparison]::OrdinalIgnoreCase) } catch { $same=$false }
   $unready=$Value.connected -eq $false -or $Value.ready -eq $false -or $Value.reachable -eq $false -or $Value.pipelineInstalled -eq $false -or $Value.pipeline_installed -eq $false -or $Value.safeMode -eq $true -or $Value.safe_mode -eq $true -or $Value.status -in @('disconnected','unavailable','error','safe-mode')
   # A PID/port proves discovery, not a working command connection. Unknown readiness falls back safely.
   if ($same -and -not $unready -and $Value.connected -eq $true -and ($Value.ready -eq $true -or $Value.reachable -eq $true)) { return $true }

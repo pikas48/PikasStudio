@@ -27,19 +27,32 @@ export function prepareParent(root, relative) {
   file = boundedPath(root, relative);
   return file;
 }
-export function freshJson(root, relative, value) {
+const jsonText=value=>JSON.stringify(value,null,2)+'\n';
+function boundedText(value,limit,label){const text=jsonText(value);if(Buffer.byteLength(text)>limit)throw Error('Unreal '+label+' exceeds the supported record size; archive design needs review before adding records');return text;}
+function freshText(root, relative, text) {
   const file = prepareParent(root, relative);
   const fd = fs.openSync(file, 'wx');
-  try { fs.writeFileSync(fd, JSON.stringify(value, null, 2) + '\n'); fs.fsyncSync(fd); }
+  try { fs.writeFileSync(fd, text); fs.fsyncSync(fd); }
+  catch(error){
+    // A caught write/sync failure did not publish this fresh record. Remove only
+    // the path still referring to our open file, never an unrelated replacement.
+    try{
+      const owned=fs.fstatSync(fd,{bigint:true}),current=fs.lstatSync(file,{bigint:true});
+      if(!current.isSymbolicLink()&&current.dev===owned.dev&&current.ino===owned.ino)fs.unlinkSync(file);
+    }catch(cleanupError){if(cleanupError.code!=='ENOENT')throw Error('Fresh record write failed and its incomplete file could not be safely removed: '+relative,{cause:error});}
+    throw error;
+  }
   finally { fs.closeSync(fd); }
   return relative;
 }
-export function atomicState(root, value) {
+export function freshJson(root,relative,value){return freshText(root,relative,jsonText(value));}
+export function atomicState(root,value){return replaceState(root,boundedText(value,2*1024*1024,'state'));}
+function replaceState(root,text) {
   const temporary = 'production/unreal/.state-' + crypto.randomUUID() + '.tmp';
-  freshJson(root, temporary, value);
+  freshText(root,temporary,text);
   // Both paths are checked again immediately before replacement. Only this
   // state cache is replaced; immutable history and evidence are never replaced.
-  fs.renameSync(boundedPath(root, temporary), boundedPath(root, statePath));
+  try{fs.renameSync(boundedPath(root, temporary), boundedPath(root, statePath));}finally{if(fs.existsSync(boundedPath(root,temporary)))fs.unlinkSync(boundedPath(root,temporary));}
 }
 export function artifact(root, relative) {
   const file = boundedPath(root, relative);
@@ -86,14 +99,18 @@ export function history(root) {
   return events;
 }
 const unsafe = new Set(['__proto__','constructor']);
+export const unsafeRecordKey = key => unsafe.has(key);
 function differences(before, after, at = [], output = []) {
   if (digest(before) === digest(after)) return output;
   const objects = before && after && typeof before === 'object' && typeof after === 'object' && !Array.isArray(before) && !Array.isArray(after);
-  if (!objects) output.push({path: at, value: after});
+  // Older whole-object snapshots could contain unsupported own keys. A valid
+  // replacement removes them at their parent without emitting unsafe paths.
+  const removesLegacyKey = objects && Object.keys(before).some(unsafeRecordKey) && !Object.keys(after).some(unsafeRecordKey);
+  if (!objects || removesLegacyKey) output.push({path: at, value: after});
   else for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
     if (unsafe.has(key)) throw Error('Unsupported protected record key');
-    if (!(key in after)) output.push({path: [...at,key], remove: true});
-    else if (!(key in before)) output.push({path: [...at,key], value: after[key]});
+    if (!Object.hasOwn(after,key)) output.push({path: [...at,key], remove: true});
+    else if (!Object.hasOwn(before,key)) output.push({path: [...at,key], value: after[key]});
     else differences(before[key], after[key], [...at,key], output);
   }
   return output;
@@ -128,11 +145,18 @@ export function commit(root, state, action, detail = {}, expectedRevision = stat
     throw Error('Unreal records already exist; never initialize over history');
   }
   state.revision = revision;
-  if (Buffer.byteLength(JSON.stringify(state)) > 2*1024*1024) throw Error('Unreal state exceeds the supported record size; archive design needs review before adding records');
+  const stateText=boundedText(state,2*1024*1024,'state');
   const event = {schema_version: 1, revision, previous, recorded_at: now(), action, detail, changes:differences(before,state), state_hash:digest(state)};
   event.hash = digest(event);
-  freshJson(root, historyRoot + '/' + String(revision).padStart(8, '0') + '.json', event);
-  atomicState(root, state);
+  const eventText=boundedText(event,8*1024*1024,'history event');
+  try{freshText(root, historyRoot + '/' + String(revision).padStart(8, '0') + '.json', eventText);}
+  catch(error){
+    // First initialization owned this newly created history directory. An empty
+    // failed publication must not prevent retry; nonempty history is preserved.
+    if(expectedRevision===-1)try{fs.rmdirSync(boundedPath(root,historyRoot));}catch(cleanupError){if(!['ENOENT','ENOTEMPTY','EEXIST'].includes(cleanupError.code))throw Error('Initial history write failed; inspect its directory before retrying',{cause:error});}
+    throw error;
+  }
+  replaceState(root,stateText);
   return state;
 }
 export function transaction(root, action, detail, operation, expectedRevision) {

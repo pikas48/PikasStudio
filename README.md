@@ -2,7 +2,9 @@
 
 PikasStudio is a reusable Codex workflow for taking a Unity or Unreal Engine game from an initial idea to a supported Windows release. It packages thirteen discoverable skills. Each engine has its own installable workflow, progress tracking, build/test tools, evidence and milestone checks. Codex guides the order and handles routine coding choices for a beginner.
 
-Version 0.24.0. Unity and Unreal are separate engine choices; neither installed workflow needs the other. This is a template, not a prebuilt game. Unreal now includes its own governed idea-to-shipment path and native process adapters. Real-engine rehearsal is still deferred: isolated tests cannot prove an actual game builds or plays. See [UNREAL-PARITY.md](UNREAL-PARITY.md) for capabilities and remaining limits. Publication always needs separate authorization.
+Version 0.24.24. Unity and Unreal are separate engine choices; neither installed workflow needs the other. This is a template, not a prebuilt game. Unreal now includes its own governed idea-to-shipment path and native process adapters. Real-engine rehearsal is still deferred: isolated tests cannot prove an actual game builds or plays. See [UNREAL-PARITY.md](UNREAL-PARITY.md) for capabilities and remaining limits. Publication always needs separate authorization.
+
+The current repair batch is tracked in [FIXES-0.24.24.md](FIXES-0.24.24.md). Autonomous review/fix cycles continue in [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md); clean passes do not automatically stop the requested reviews. Actual engine/game testing remains deferred.
 
 ## Download and work from multiple PCs
 
@@ -16,7 +18,7 @@ This is the template repository, not a game project. Cloning or opening it does 
 
 Avoid editing the same files on two PCs before syncing. If GitHub Desktop reports a conflict, review it rather than discarding either PC's work. A ZIP download gives you a snapshot, but use a clone for two-way updates.
 
-Changes made inside an installed game project do not automatically update this template. Bring reusable improvements back here deliberately; keep game-specific code, saves, accounts and project state out of this repository. Unity updates support `-Mode Update -DryRun`; the Unreal starter preserves local edits and previews with `-DryRun`.
+Changes made inside an installed game project do not automatically update this template. Bring reusable improvements back here deliberately; keep game-specific code, saves, accounts and project state out of this repository. Unity updates support `-Mode Update -DryRun`; the Unreal starter preserves local edits and previews with `-DryRun`. Both installers resolve the selected project directory before planning and use that resolved root throughout installation. They recheck the preview before writing and stop if a source, destination or manifest changed; rerun against the current files to preserve edits. Installation history is staged in a new file and replaced only after writing finishes and its original identity is rechecked. A caught staging failure leaves the previous history intact for retry. Keep one installer writer at a time.
 
 ## Skills
 
@@ -37,6 +39,13 @@ The thirteen skills route to the selected engine's own instructions. Unreal 0.24
 - `$game-live` — launch monitoring, incidents, telemetry, support, and updates
 
 ## Fresh Unity project: Windows quick start
+
+Check prerequisites in a normal PowerShell terminal before using either engine's
+starter: `pwsh --version` must report PowerShell 7.2+ and `node --version` must
+report Node.js 20+. Prefer a maintained Node.js LTS release from
+[nodejs.org](https://nodejs.org/en/download). A runtime available inside Codex
+does not necessarily make these commands available in other terminals. After
+installing tools or changing PATH, reopen the terminal and check again.
 
 1. Create the project in Unity Hub and close the Editor after the first import.
 2. Use PowerShell 7.2+ and Node.js 20+ on the target PC. Run the installer from PowerShell (first add `-DryRun` to preview):
@@ -69,6 +78,8 @@ The following list describes the Unity project starter and its automated governa
 The project receives:
 
 - `AGENTS.md` with Unity-safe working agreements
+- a project `.gitignore` for generated Unity files and local secrets; existing
+  customized files are preserved for conflict review
 - nested `AGENTS.md` files for Unity code, tests, packages, project settings, production records, and documentation
 - `.codex/agents/` with focused studio roles
 - `.codex/config.toml` and a session-context hook
@@ -117,6 +128,10 @@ Run the installer with `-Mode Update -DryRun`. Then invoke `$game-studio` with t
 ## Unreal Engine project: Windows quick start
 
 The Unreal layer includes its own `tools/unreal/` progress, evidence, build/test and release tools, Markdown design/context records and twenty-one optional specialist roles. Confirm the actual selected engine and current compatibility; descriptor association is not an installed-version observation. Setup guides cover native MCP and Nwiro. Neither integration is mandatory. The installer does not install engines, plugins or hooks, run a game, initialize operational state, or publish anything.
+
+Its project `.gitignore` excludes root generated caches/builds and PC-specific
+tool configuration, while retaining authored `Build/` resources and prebuilt
+plugin binaries. Existing customized ignore files are preserved for review.
 
 With only an idea, open this template in Codex, say you want an Unreal game and
 describe the player experience. `$game-studio` can establish the smallest loop
@@ -173,3 +188,10 @@ node --test scripts/test-studio.mjs scripts/test-template.mjs scripts/test-unrea
 ```
 
 The regression suites use isolated mock projects/tools, not this PC's engine installations or a live Nwiro connection. Real-project testing is deferred until the user decides to begin it; each engine starter has a `docs/rehearsal.md` for that future work. `docs/evidence-format.md` defines Unity receipts only. For v1/v2 Unity projects, update with conflict review, then explicitly migrate; the original state is backed up and legacy gates are not automatically certified.
+
+Local review and repair records: [detailed broad review](BROAD-REVIEW.md) and [completed repair batch](BROAD-FIXES.md). These document local uncommitted work; they do not certify real-engine or game delivery results.
+
+
+## Maintaining a release
+
+Version 0.24.2 also rechecks task inputs at milestone consumption, requires genuinely new post-recovery observation plans, protects completed-release changes, includes hidden player files and aligns Windows output/ownership and session-summary guards. After changing the version or adding/removing template/skill files, run `node scripts/update-template-inventory.mjs`, then `node scripts/update-template-inventory.mjs --check` before distributing the bundle. Both installers require the exact selected-engine/skills file set to match this versioned inventory before project writes or dry-run execution; unexpected files require an explicit inventory refresh. Copy planning uses that validated source set, so newly appearing unlisted files cannot enter the operation through a later rescan. It is a completeness check, not an authenticity signature.

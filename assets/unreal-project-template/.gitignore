@@ -1,0 +1,23 @@
+# Unreal generates these locally. Build/ contains authored resources: keep it.
+/Binaries/
+/DerivedDataCache/
+/Intermediate/
+/Saved/
+/Builds/
+/.vs/
+/*.sln
+/*.slnx
+/*.suo
+/*.user
+
+# Re-create these machine-specific tool paths on each project PC.
+/production/engine-tools.local.json
+/production/unreal-inputs.local.json
+
+# Keep prebuilt plugin binaries, studio records and authored project inputs.
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+Desktop.ini

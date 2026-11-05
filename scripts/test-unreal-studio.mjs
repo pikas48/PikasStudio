@@ -7,8 +7,8 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import * as core from '../assets/unreal-project-template/tools/unreal/studio-core.mjs';
-import {load,history,statePath,readJson,now,digest,transaction,recoverState,claim,release} from '../assets/unreal-project-template/tools/unreal/records.mjs';
-import {automationResults} from '../assets/unreal-project-template/tools/unreal/engine-results.mjs';
+import {load,history,statePath,readJson,now,digest,transaction,recoverState,claim,release,freshJson,artifact,commit,withWrite} from '../assets/unreal-project-template/tools/unreal/records.mjs';
+import {automationResults,targetResults} from '../assets/unreal-project-template/tools/unreal/engine-results.mjs';
 import {run,abandonRun} from '../assets/unreal-project-template/tools/unreal/run.mjs';
 import {main} from '../assets/unreal-project-template/tools/unreal/studio.mjs';
 import {captureSource,compareSource} from '../assets/unreal-project-template/tools/unreal/project-facts.mjs';
@@ -16,7 +16,7 @@ import {createDelivery,selectDelivery,deliveryFacts,inspectInstallation,validate
 import {configureSigning,prepareSignedCopy,sealSignedCopy} from '../assets/unreal-project-template/tools/unreal/signing.mjs';
 import {fileHash} from '../assets/unreal-project-template/tools/unreal/project-facts.mjs';
 import {ownershipRequirements,coverageInputs} from '../assets/unreal-project-template/tools/unreal/release-checks.mjs';
-import {rules,minimumAffected} from '../assets/unreal-project-template/tools/unreal/contract.mjs';
+import {rules,minimumAffected,windowsOS,planHash,scopeHash} from '../assets/unreal-project-template/tools/unreal/contract.mjs';
 import {ownerAlive} from '../assets/unreal-project-template/tools/unreal/process-owner.mjs';
 
 const roots=[],template=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../assets/unreal-project-template');
@@ -30,7 +30,7 @@ function fixture({initialize=true,markdown=''}={}){
 import fs from 'node:fs';import path from 'node:path';
 const args=process.argv.slice(2),root=process.cwd(),control=JSON.parse(fs.readFileSync(path.join(root,'control.json')));
 const put=(file,value)=>{fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==='string'||Buffer.isBuffer(value)?value:JSON.stringify(value));};
-const image=label=>{const b=Buffer.alloc(1024);b.write('MZ');b.writeUInt32LE(128,60);b.write('PE\0\0',128);b.writeUInt16LE(0x8664,132);b.writeUInt16LE(1,134);b.writeUInt16LE(240,148);b.writeUInt16LE(0x20b,152);b.writeUInt32LE(16,260);b.writeUInt32LE(512,408);b.writeUInt32LE(512,412);b.write('SIMULATED '+label,512);return b;};
+const image=label=>{const b=Buffer.alloc(1024);b.write('MZ');b.writeUInt32LE(128,60);b.write('PE\0\0',128);b.writeUInt16LE(0x8664,132);b.writeUInt16LE(1,134);b.writeUInt16LE(240,148);b.writeUInt16LE(2,150);b.writeUInt16LE(0x20b,152);b.writeUInt32LE(16,260);b.writeUInt32LE(512,408);b.writeUInt32LE(512,412);b.write('SIMULATED '+label,512);return b;};
 const get=key=>args.find(value=>value.startsWith(key+'='))?.slice(key.length+1);
 console.log('SIMULATED engine stdout');console.error('SIMULATED engine stderr');
 if(control.hang)await new Promise(resolve=>setTimeout(resolve,30000));
@@ -46,6 +46,7 @@ if(report&&!control.missing){
  put(path.join(root,'Binaries/Win64/'+name+'-'+configuration+'.target'),{TargetName:name,Platform:'Win64',Configuration:control.wrongConfiguration?'Development':configuration,TargetType:type,Version:{MajorVersion:5,MinorVersion:control.wrongEngine?7:8,PatchVersion:0},BuildPlugins:['EnginePlugin'],PluginNameToEnabledState:{EnginePlugin:true,InactivePlugin:false},BuildProducts:[{Path:binary,Type:'Executable'}]});
  const archive=get('-archivedirectory');if(archive){const player=control.wrapper?path.join(archive,'Windows'):archive;put(path.join(player,'Fixture.exe'),image('bootstrap'));put(path.join(player,'Fixture/Binaries/Win64/'+(control.renameRuntime?'RenamedRuntime.exe':path.basename(binary))),control.wrongPayload?'MZ WRONG':fs.readFileSync(binary));put(path.join(player,'Fixture/Content/Paks/Fixture.pak'),'SIMULATED cooked payload');}
 }
+const staged=get('-archivedirectory');if(staged&&control.privatePayload)put(path.join(staged,control.privatePayload),'SIMULATED private studio information');
 process.exitCode=control.exit??0;
 `);
  put(root,'control.json',{});put(root,'production/runs/setup/help.log','SIMULATED installed tool help checked');
@@ -62,6 +63,34 @@ function observation(f,kind,checks,{result='passed',context={},environment='plan
  const reportPath='production/runs/report-'+Math.random()+'.json';put(f.root,reportPath,report);return core.recordObservation(f.root,reportPath,{engineRoot,supersedes,recheckOf});
 }
 test.after(()=>{for(const root of roots){assert.equal(path.dirname(path.resolve(root)),path.resolve(os.tmpdir()));assert.ok(path.basename(root).startsWith('pikas-unreal-studio-'));assert.equal(fs.lstatSync(root).isSymbolicLink(),false);fs.rmSync(root,{recursive:true,force:true});}});
+
+test('review Z01 Automation names reject command separators before records or managed launch',async()=>{
+ const f=fixture();observation(f,'vision',['player','core-loop','scope','risks']);core.approveGate(f.root,'concept',approval);const before=load(f.root),events=history(f.root),stateBytes=fs.readFileSync(path.join(f.root,statePath));
+ for(const name of ['Fixture.Loop,Quit','Fixture.Loop;Quit','Fixture.Loop+Other','Fixture."Loop','Fixture.\rQuit','Fixture.\nQuit']){
+  const draft=fixture({initialize:false}),p=plan();p.tests[0].name=name;assert.throws(()=>core.initialize(draft.root,p),/Automation names/);assert.equal(fs.existsSync(path.join(draft.root,statePath)),false);assert.equal(fs.existsSync(path.join(draft.root,'production/unreal/history')),false);
+  const changed=structuredClone(before.plan);changed.tests[0].name=name;assert.throws(()=>core.updatePlan(f.root,changed,{revision:before.revision}),/Automation names/);assert.deepEqual(load(f.root),before);assert.deepEqual(history(f.root),events);assert.deepEqual(fs.readFileSync(path.join(f.root,statePath)),stateBytes);
+ }
+ for(const name of ['Fixture.Named Case','Fixture.Parameter(\u53c2\u6570)','Fixture.Case_01']){const p=structuredClone(before.plan);p.tests[0].name=name;assert.doesNotThrow(()=>core.updatePlan(f.root,p,{revision:load(f.root).revision}));assert.equal(load(f.root).approvals.concept.id,before.approvals.concept.id);}
+ transaction(f.root,'SIMULATED-intact-earlier-comma-plan',{},state=>{state.plan.tests[0].name='Fixture.Loop,Quit';state.plan_hash=planHash(state.plan);state.scope_hash=scopeHash(state.plan);});const legacy=load(f.root),legacyEvents=history(f.root),legacyBytes=fs.readFileSync(path.join(f.root,statePath));
+ const stub=path.join(f.container,'engine-stub.mjs'),source=fs.readFileSync(stub,'utf8');assert.ok(source.includes("console.log('SIMULATED engine stdout');"));fs.writeFileSync(stub,source.replace("console.log('SIMULATED engine stdout');","put(path.join(root,'SIMULATED-argv.json'),args);console.log('SIMULATED engine stdout');"));
+ assert.throws(()=>core.checkedState(f.root),/Automation names/);assert.equal(core.nextAction(f.root).action,'repair-plan');await assert.rejects(()=>run(f.root,'automation',f.config),/Automation names/);assert.equal(fs.existsSync(path.join(f.root,'SIMULATED-argv.json')),false);assert.deepEqual(fs.readFileSync(path.join(f.root,statePath)),legacyBytes);assert.deepEqual(history(f.root),legacyEvents);
+ const repaired=structuredClone(legacy.plan);repaired.tests=structuredClone(before.plan.tests);assert.equal(core.updatePlan(f.root,repaired,{revision:legacy.revision}).ok,true);assert.equal(core.status(f.root).ok,true);assert.equal(load(f.root).approvals.concept.id,before.approvals.concept.id);assert.deepEqual(history(f.root).slice(0,legacyEvents.length).map(({state,...event})=>event),legacyEvents.map(({state,...event})=>event));
+ const good=await run(f.root,'automation',f.config);assert.equal(good.ok,true);assert.equal(readJson(f.root,'SIMULATED-argv.json').find(value=>value.startsWith('-ExecCmds=')),'-ExecCmds=Automation RunTest Fixture.Loop;Quit');
+});
+
+test('review AA01 caught prelaunch log failures close handles and retain failed attempts for ordinary retries',async()=>{
+ for(const logName of ['stdout.log','stderr.log']){
+  const f=fixture(),stub=path.join(f.container,'engine-stub.mjs'),source=fs.readFileSync(stub,'utf8');assert.ok(source.includes("console.log('SIMULATED engine stdout');"));fs.writeFileSync(stub,source.replace("console.log('SIMULATED engine stdout');","put(path.join(root,'SIMULATED-argv.json'),args);console.log('SIMULATED engine stdout');"));
+  const open=fs.openSync,close=fs.closeSync,live=new Set();let injected=false,opened=0,failed;
+  try{
+   fs.openSync=function(file,...args){if(!injected&&args[0]==='wx'&&path.basename(String(file))===logName){injected=true;const error=Error('SIMULATED '+logName+' creation denied');error.code='EACCES';throw error;}const fd=open.call(this,file,...args);if(args[0]==='wx'&&['stdout.log','stderr.log'].includes(path.basename(String(file)))){live.add(fd);opened++;}return fd;};
+   fs.closeSync=function(fd){const result=close.call(this,fd);live.delete(fd);return result;};failed=await run(f.root,'automation',f.config,{signal:new AbortController().signal});assert.equal(live.size,0,'Every opened log handle must close after '+logName+' creation failure');
+  }finally{fs.openSync=open;fs.closeSync=close;for(const fd of live)close(fd);}
+  assert.equal(injected,true);assert.equal(opened,logName==='stdout.log'?0:1);assert.equal(failed.ok,false);assert.ok(failed.receipt_id);assert.equal(fs.existsSync(path.join(f.root,'SIMULATED-argv.json')),false);const after=load(f.root),attempt=after.runs[failed.run_id],receipt=core.receipt(f.root,after,failed.receipt_id),receiptPath=path.join(f.root,after.receipts[failed.receipt_id].path),receiptBytes=fs.readFileSync(receiptPath);
+  assert.equal(attempt.status,'completed');assert.equal(attempt.pid,null);assert.equal(attempt.needs_recheck,undefined);assert.equal(receipt.result,'failed');assert.match(receipt.report.process.error,new RegExp('SIMULATED '+logName));assert.equal(receipt.report.process.exit_code,null);assert.ok(receipt.report.checks.some(check=>check.id==='run-completion'&&check.result==='failed'));assert.ok(receipt.artifacts.some(item=>item.path));assert.equal(fs.existsSync(path.join(f.root,'production/unreal/editor.lock')),false);assert.equal(core.gateCheck(f.root,'concept').ok,false);
+  const good=await run(f.root,'automation',f.config,{supersedes:[failed.receipt_id]});assert.equal(good.ok,true);const final=load(f.root);assert.equal(final.runs[failed.run_id].status,'completed');assert.equal(final.runs[good.run_id].status,'completed');assert.ok(core.receipt(f.root,final,good.receipt_id).supersedes.includes(failed.receipt_id));assert.deepEqual(fs.readFileSync(receiptPath),receiptBytes);assert.ok(fs.existsSync(path.join(f.root,'SIMULATED-argv.json')));assert.equal(fs.existsSync(path.join(f.root,'production/unreal/editor.lock')),false);
+ }
+});
 
 test('independent Unreal initialize, status and actual installed CLI do not require Unity files',()=>{
  const f=fixture();assert.equal(core.status(f.root).stage,'concept');assert.equal(fs.existsSync(path.join(f.root,'production/studio-state.json')),false);
@@ -104,8 +133,8 @@ test('source drift during an observed check retains a failed record rather than 
 test('requirements changes preserve history and invalidate old approvals with revision protection',()=>{
  const f=fixture();observation(f,'vision',['player','core-loop','scope','risks']);core.approveGate(f.root,'concept',approval);const state=load(f.root),changed=plan();changed.budgets.memory_mb=768;assert.throws(()=>core.updatePlan(f.root,changed,{...approval,revision:0}),/revision conflict/);core.updatePlan(f.root,changed,{...approval,revision:state.revision});assert.equal(load(f.root).approvals.concept.id,state.approvals.concept.id);assert.equal(core.approvalCurrent(load(f.root),'concept'),true);assert.equal(core.nextAction(f.root).action,'collect-missing-evidence');
 });
-test('completion waits and unfinished release enforcement never reports shipment ready',()=>{
- const f=fixture();transaction(f.root,'SIMULATED terminal setup',{},state=>{state.stage='complete';});assert.equal(core.nextAction(f.root).action,'wait');const result=core.gateCheck(f.root,'ship-ready',{engineRoot:f.engine});assert.equal(result.ok,false);assert.equal(result.shipment_ready,false);assert.match(result.errors.join(' '),/input resolution|finish line/);assert.throws(()=>core.beginLaunch(f.root,approval),/shipment-ready/);
+test('an unbacked complete label requires revalidation and never reports shipment ready',()=>{
+ const f=fixture();transaction(f.root,'SIMULATED terminal setup',{},state=>{state.stage='complete';});assert.equal(core.nextAction(f.root).action,'revalidate-earlier-gate');const result=core.gateCheck(f.root,'ship-ready',{engineRoot:f.engine});assert.equal(result.ok,false);assert.equal(result.shipment_ready,false);assert.match(result.errors.join(' '),/input resolution|finish line/);assert.throws(()=>core.beginLaunch(f.root,approval),/shipment-ready/);
 });
 test('Unreal operations stop at wrong-engine and ambiguous roots before writes',()=>{
  const f=fixture({initialize:false});put(f.root,'Packages/manifest.json',{});put(f.root,'ProjectSettings/ProjectVersion.txt','SIMULATED');fs.mkdirSync(path.join(f.root,'Assets'));assert.throws(()=>core.initialize(f.root,plan()),/Ambiguous/);assert.equal(fs.existsSync(path.join(f.root,statePath)),false);
@@ -216,15 +245,91 @@ function installedCopy(f){
 }
 test('ZIP delivery verifies expanded bytes and independent installation while preserving the original',async()=>{
  const f=fixture();await shippingDelivery(f);const installed=installedCopy(f),state=load(f.root);assert.equal(validateInstallation(f.root,state,installed.installation),true);
- const manifest=deliveryFacts(f.root,state);assert.throws(()=>inspectInstallation(f.root,{install:path.join(f.root,manifest.source_folder),entryPoint:'Fixture.exe',environmentId:'SIMULATED',userData:'SIMULATED'}),/physically separate/);
+ const manifest=deliveryFacts(f.root,state);assert.throws(()=>inspectInstallation(f.root,{install:path.join(f.root,manifest.source_folder),entryPoint:'Fixture.exe',environmentId:'SIMULATED',userData:'SIMULATED'}),/physically separate|overlaps the captured/);
  const original=fileHash(path.join(f.root,manifest.artifact));put(f.root,manifest.artifact,Buffer.from('SIMULATED corrupted archive'));assert.throws(()=>deliveryFacts(f.root,state),/archive bytes changed/);assert.notEqual(fileHash(path.join(f.root,manifest.artifact)),original);
 });
+test('review F02 Unreal collectors and consumers reject hardlinked payloads on Windows',{skip:process.platform!=='win32'},async()=>{
+ const f=fixture(),delivered=await shippingDelivery(f,{format:'directory'}),manifest=deliveryFacts(f.root,load(f.root)),installed=installedCopy(f),peer=path.join(f.container,'SIMULATED-peer.exe');fs.copyFileSync(path.join(installed.folder,'Fixture.exe'),peer);
+ const collector=fileURLToPath(new URL('../assets/unreal-project-template/tools/unreal/player-inventory.mjs',import.meta.url)),native=fileURLToPath(new URL('../assets/unreal-project-template/tools/unreal/player-inventory.ps1',import.meta.url));let serial=0;
+ const collect=(runtime,expected)=>{
+  const output=path.join(f.container,'SIMULATED-inventory-'+(++serial)+'.json'),values=[path.join(f.root,delivered.manifest),path.join(f.root,manifest.directory),installed.folder,path.join(f.root,manifest.source_folder),'Fixture.exe','SIMULATED-clean-windows','SIMULATED copied data',output];
+  const args=runtime==='node'?[collector,...['manifest','artifact','install','source','entry-point','environment-id','user-data','out'].flatMap((name,index)=>['--'+name,values[index]])]:['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',native,...['Manifest','Artifact','Install','Source','EntryPoint','EnvironmentId','UserData','Out'].flatMap((name,index)=>['-'+name,values[index]])];
+  const result=spawnSync(runtime==='node'?process.execPath:runtime,args,{encoding:'utf8',windowsHide:true});assert.equal(result.status===0,expected,result.stdout+result.stderr);assert.equal(fs.existsSync(output),expected);if(!expected)assert.match(result.stdout+result.stderr,/hardlinks/);
+ };
+ const runtimes=['node','pwsh','powershell.exe'];for(const runtime of runtimes)collect(runtime,true);
+ for(const destination of [path.join(installed.folder,'Fixture.exe'),path.join(f.root,manifest.directory,'Fixture.exe'),path.join(f.root,manifest.source_folder,'Fixture.exe')]){
+  fs.unlinkSync(destination);fs.linkSync(peer,destination);
+  try{
+   for(const runtime of runtimes)collect(runtime,false);
+   assert.throws(()=>inspectInstallation(f.root,{install:installed.folder,entryPoint:'Fixture.exe',environmentId:'SIMULATED',userData:'SIMULATED'}),/hardlinks/);
+   assert.throws(()=>validateInstallation(f.root,load(f.root),installed.installation),/hardlinks/);
+  }finally{fs.unlinkSync(destination);fs.copyFileSync(peer,destination);}
+  assert.equal(validateInstallation(f.root,load(f.root),installed.installation),true);
+ }
+ for(const runtime of runtimes)collect(runtime,true);
+});
+
+test('review P01 portable Unicode manifests and reports roundtrip across supported Windows collectors',{skip:process.platform!=='win32'},async()=>{
+ const f=fixture(),name='Data/\u5730\u56fe.txt';put(f.root,'control.json',{privatePayload:name});
+ const delivered=await shippingDelivery(f,{format:'directory'}),manifest=deliveryFacts(f.root,load(f.root)),original=fs.readFileSync(path.join(f.root,delivered.manifest));
+ const install=path.join(f.container,'SIMULATED-\u5b89\u88c5');fs.cpSync(path.join(f.root,manifest.source_folder),install,{recursive:true});
+ const portableManifest=path.join(f.container,'SIMULATED-\u4ea4\u4ed8.json'),collector=path.join(template,'tools/unreal/player-inventory.mjs'),native=path.join(template,'tools/unreal/player-inventory.ps1');
+ const environment='SIMULATED-\u73af\u5883',userData='SIMULATED-\u5b58\u6863';let serial=0;
+ const collect=(runtime,expected)=>{
+  const output=path.join(f.container,'SIMULATED-\u62a5\u544a-'+(++serial)+'.json'),values=[portableManifest,path.join(f.root,manifest.directory),install,path.join(f.root,manifest.source_folder),'Fixture.exe',environment,userData,output];
+  const args=runtime==='node'?[collector,...['manifest','artifact','install','source','entry-point','environment-id','user-data','out'].flatMap((key,index)=>['--'+key,values[index]])]:['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',native,...['Manifest','Artifact','Install','Source','EntryPoint','EnvironmentId','UserData','Out'].flatMap((key,index)=>['-'+key,values[index]])];
+  const result=spawnSync(runtime==='node'?process.execPath:runtime,args,{encoding:'utf8',windowsHide:true,timeout:30000});assert.ifError(result.error);assert.equal(result.status===0,expected,result.stdout+result.stderr);assert.equal(fs.existsSync(output),expected);
+  if(expected){const report=JSON.parse(fs.readFileSync(output,'utf8'));assert.ok(report.files.some(file=>file.path===name));assert.equal(report.environment_id,environment);assert.equal(report.user_data_identity,userData);assert.equal(fs.realpathSync.native(report.physical_root),fs.realpathSync.native(install));assert.equal(validateInstallation(f.root,load(f.root),report),true);}
+ };
+ const runtimes=['node','pwsh','powershell.exe'];
+ for(const bom of [false,true]){fs.writeFileSync(portableManifest,bom?Buffer.concat([Buffer.from([0xef,0xbb,0xbf]),original]):original);for(const runtime of runtimes)collect(runtime,true);}
+ const file=path.join(install,name),bytes=fs.readFileSync(file);fs.appendFileSync(file,'SIMULATED changed payload');for(const runtime of runtimes)collect(runtime,false);
+ fs.writeFileSync(file,bytes);for(const runtime of runtimes)collect(runtime,true);assert.deepEqual(fs.readFileSync(path.join(f.root,delivered.manifest)),original);
+});
+
+test('review O01 Unreal rejects Windows name aliases in managed packages and all collectors',{skip:process.platform!=='win32'},async()=>{
+ for(const name of ['Data/Foo.txt.','Data/Foo.txt ','Data./Foo.txt','Data /Foo.txt','NUL.txt','COM\u00b9.log']){
+  const f=fixture();put(f.root,'control.json',{privatePayload:name});const result=await run(f.root,'package',f.config,{configuration:'Shipping'});assert.equal(result.ok,false,name);
+  assert.match(JSON.stringify(core.receipt(f.root,load(f.root),result.receipt_id).report),/Windows payload name/);assert.equal(core.activeFailures(f.root,load(f.root)).length,1);
+ }
+ const f=fixture();put(f.root,'control.json',{privatePayload:'.well-known/valid file.txt'});const delivered=await shippingDelivery(f,{format:'directory'}),manifest=deliveryFacts(f.root,load(f.root)),installed=installedCopy(f);
+ const collector=path.join(template,'tools/unreal/player-inventory.mjs'),native=path.join(template,'tools/unreal/player-inventory.ps1');let serial=0;
+ const collect=(runtime,expected)=>{
+  const output=path.join(f.container,'SIMULATED-O01-inventory-'+(++serial)+'.json'),values=[path.join(f.root,delivered.manifest),path.join(f.root,manifest.directory),installed.folder,path.join(f.root,manifest.source_folder),'Fixture.exe','SIMULATED clean Windows','SIMULATED copied user data',output];
+  const args=runtime==='node'?[collector,...['manifest','artifact','install','source','entry-point','environment-id','user-data','out'].flatMap((name,index)=>['--'+name,values[index]])]:['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',native,...['Manifest','Artifact','Install','Source','EntryPoint','EnvironmentId','UserData','Out'].flatMap((name,index)=>['-'+name,values[index]])];
+  const result=spawnSync(runtime==='node'?process.execPath:runtime,args,{encoding:'utf8',windowsHide:true,timeout:30000});assert.ifError(result.error);assert.equal(result.status===0,expected,result.stdout+result.stderr);assert.equal(fs.existsSync(output),expected);if(!expected)assert.match(result.stdout+result.stderr,/Windows payload name/);
+ };
+ const runtimes=['node','pwsh','powershell.exe'];for(const runtime of runtimes)collect(runtime,true);
+ for(const name of ['SIMULATED-empty.','SIMULATED-empty ']){
+  const folder=path.join(installed.folder,name);fs.mkdirSync(path.toNamespacedPath(folder));
+  for(const runtime of runtimes)collect(runtime,false);
+  assert.throws(()=>inspectInstallation(f.root,{install:installed.folder,entryPoint:'Fixture.exe',environmentId:'SIMULATED',userData:'SIMULATED'}),/Windows payload name/);
+  assert.throws(()=>validateInstallation(f.root,load(f.root),installed.installation),/Windows payload name/);fs.rmdirSync(path.toNamespacedPath(folder));
+ }
+ for(const runtime of runtimes)collect(runtime,true);
+ const bad=path.join(f.root,manifest.source_folder,'SIMULATED-late ');fs.mkdirSync(path.toNamespacedPath(bad));assert.throws(()=>createDelivery(f.root,{engineRoot:f.engine,format:'directory'}),/Windows payload name/);
+});
+
+test('review F01 Unreal delivery rejects file-directory ZIP conflicts in either order',async()=>{
+ const f=fixture();await shippingDelivery(f);const initial=deliveryFacts(f.root,load(f.root)),helper=fileURLToPath(new URL('./fixtures/make-layout-zip.ps1',import.meta.url));let serial=0;
+ for(const mode of ['file-directory','file-descendant','directory-data','trailing-dot','trailing-space','reserved-name','invalid-name','superscript-device','overlong-name','empty-directory'])for(const first of [false,true]){
+  const id='simulated-layout-'+(++serial),relative='Builds/'+id+'.zip',output=path.join(f.root,relative);
+  const generated=spawnSync('pwsh',['-NoProfile','-File',helper,'-ProjectPath',f.root,'-Archive',path.join(f.root,initial.artifact),'-Output',output,'-EntryPoint','Fixture.exe','-Mode',mode,...(first?['-DirectoryFirst']:[]),...(mode==='empty-directory'?['-ExtractTo',output+'.extracted']:[])],{encoding:'utf8',windowsHide:true});assert.equal(generated.status,0,generated.stderr);
+  if(mode==='empty-directory')assert.equal(fileHash(path.join(output+'.extracted','Fixture.exe')),initial.files.find(file=>file.path==='Fixture.exe').sha256);
+  const manifest={...initial,id,artifact:relative,artifact_sha256:fileHash(output)},record='production/runs/'+id+'/delivery.json';freshJson(f.root,record,manifest);
+  transaction(f.root,'SIMULATED-admit-layout-fixture',{},state=>{state.deliveries[id]=artifact(f.root,record);});
+  const before=fs.readFileSync(path.join(f.root,statePath),'utf8');
+  if(mode==='empty-directory'){assert.equal(selectDelivery(f.root,id).ok,true);assert.equal(deliveryFacts(f.root,load(f.root)).id,id);}
+  else{assert.throws(()=>selectDelivery(f.root,id),/duplicate ZIP|hierarchy|file data|trailing-dot|Windows ZIP path/);assert.equal(fs.readFileSync(path.join(f.root,statePath),'utf8'),before);}
+ }
+});
+
 test('directory delivery validates actual contents and refuses nested outputs before touching the candidate',async()=>{
  const f=fixture();await shippingDelivery(f,{format:'directory'});assert.equal(validateInstallation(f.root,load(f.root),installedCopy(f).installation),true);
  const candidate=core.currentCandidate(f.root,load(f.root)),raw=readJson(f.root,candidate.report.details.inventory);assert.throws(()=>createDelivery(f.root,{engineRoot:f.engine,out:raw.folder+'/Forbidden'}),/outside the candidate/);assert.equal(fs.existsSync(path.join(f.root,raw.folder+'/Forbidden')),false);
 });
 test('installation ancestor aliases cannot make the candidate count as a separate copy',async()=>{
- const f=fixture();await shippingDelivery(f);const manifest=deliveryFacts(f.root,load(f.root)),alias=path.join(f.container,'Alias');fs.symlinkSync(path.join(f.root,manifest.source_folder),alias,process.platform==='win32'?'junction':'dir');try{assert.throws(()=>inspectInstallation(f.root,{install:alias,entryPoint:'Fixture.exe',environmentId:'SIMULATED',userData:'SIMULATED'}),/physically separate|Linked/);}finally{fs.unlinkSync(alias);}
+ const f=fixture();await shippingDelivery(f);const manifest=deliveryFacts(f.root,load(f.root)),alias=path.join(f.container,'Alias');fs.symlinkSync(path.join(f.root,manifest.source_folder),alias,process.platform==='win32'?'junction':'dir');try{assert.throws(()=>inspectInstallation(f.root,{install:alias,entryPoint:'Fixture.exe',environmentId:'SIMULATED',userData:'SIMULATED'}),/physically separate|overlaps the captured|Linked/);}finally{fs.unlinkSync(alias);}
 });
 function fakeSigned(file){const bytes=fs.readFileSync(file),security=152+112+32,certificate=Buffer.alloc(16);certificate.writeUInt32LE(16,0);certificate.writeUInt16LE(0x200,4);certificate.writeUInt16LE(2,6);certificate.write('SIMULATE',8);bytes.writeUInt32LE(bytes.length,security);bytes.writeUInt32LE(16,security+4);fs.writeFileSync(file,Buffer.concat([bytes,certificate]));}
 const thumb='a'.repeat(40);
@@ -234,6 +339,14 @@ test('optional signing preserves root and nested executables, seals a derivative
  const policy={entry_point:'Fixture.exe',files:['Fixture.exe','Fixture/Binaries/Win64/Fixture-Shipping.exe'],expected_thumbprints:[thumb],timestamp_required:true};assert.throws(()=>configureSigning(f.root,policy,{}),/approval/);configureSigning(f.root,policy,approval);const copy=prepareSignedCopy(f.root,{...approval,engineRoot:f.engine});
  const parent=core.currentCandidate(f.root,load(f.root)),source=readJson(f.root,parent.report.details.inventory),before=source.files.map(file=>[file.path,fileHash(path.join(f.root,file.path))]);for(const file of policy.files)fakeSigned(path.join(f.root,copy.folder,file));
  const sealed=sealSignedCopy(f.root,copy.copy_id,{engineRoot:f.engine,verify:signatureProof});assert.equal(sealed.ok,true,JSON.stringify(sealed));core.selectCandidate(f.root,sealed.receipt_id);assert.equal(core.currentCandidate(f.root,load(f.root),{shipping:true}).producer,'signed-copy');for(const [file,hash]of before)assert.equal(fileHash(path.join(f.root,file)),hash);
+ const parents=Object.values(load(f.root).runs).filter(run=>['signature-verification','signed-copy-seal'].includes(run.action));assert.equal(parents.length,2);for(const parent of parents){assert.equal(parent.pid,process.pid);assert.equal(parent.pid_recorded_at,parent.started_at);assert.ok(Number.isFinite(Date.parse(parent.pid_recorded_at)));}
+});
+
+test('signature proof cannot name a different physical file even when its bytes match',async()=>{
+ const f=fixture(),changed=plan();changed.profile.signing=true;core.updatePlan(f.root,changed,{...approval,revision:load(f.root).revision});const built=await run(f.root,'package',f.config,{configuration:'Shipping'});core.selectCandidate(f.root,built.receipt_id);
+ const policy={entry_point:'Fixture.exe',files:['Fixture.exe','Fixture/Binaries/Win64/Fixture-Shipping.exe'],expected_thumbprints:[thumb],timestamp_required:true};configureSigning(f.root,policy,approval);const copy=prepareSignedCopy(f.root,{...approval,engineRoot:f.engine});for(const file of policy.files)fakeSigned(path.join(f.root,copy.folder,file));
+ const result=sealSignedCopy(f.root,copy.copy_id,{engineRoot:f.engine,verify:file=>{const other=put(f.root,'production/runs/other-proof/'+path.basename(file),fs.readFileSync(file));return signatureProof(other);}});
+ assert.equal(result.ok,false);assert.equal(core.activeFailures(f.root,load(f.root)).length,1);
 });
 test('signature failures remain registered, only a real-shaped matching recheck resolves them, and changed image bytes fail',async()=>{
  const f=fixture(),changed=plan();changed.profile.signing=true;core.updatePlan(f.root,changed,{...approval,revision:load(f.root).revision});const built=await run(f.root,'package',f.config,{configuration:'Shipping'});core.selectCandidate(f.root,built.receipt_id);const policy={entry_point:'Fixture.exe',files:['Fixture.exe','Fixture/Binaries/Win64/Fixture-Shipping.exe'],expected_thumbprints:[thumb],timestamp_required:true};configureSigning(f.root,policy,approval);const copy=prepareSignedCopy(f.root,{...approval,engineRoot:f.engine});for(const file of policy.files)fakeSigned(path.join(f.root,copy.folder,file));
@@ -297,6 +410,142 @@ test('queue completion requires its own observed checks and cannot be assigned t
  assert.throws(()=>core.setTasks(f.root,[task],load(f.root).revision),/completed task/);
 });
 
+test('review K01 Windows package privacy checks reject mixed-case private paths and preserve harmless names',async()=>{
+ for(const [name,blocked] of [['.codex/config.toml',true],['.CODEX/config.toml',true],['Data/.AgEnTs/skills/private.md',true],['unreal-studio-state.json',true],['Production/UNREAL-STUDIO-STATE.JSON',true],['Data/.codex-sample/readme.txt',false],['Docs/unreal-studio-state.json.txt',false],['Docs/.agents-guide.txt',false]]){
+  const f=fixture();put(f.root,'control.json',{privatePayload:name});await shippingDelivery(f,{format:'directory'});
+  const state=load(f.root),manifest=deliveryFacts(f.root,state),manifestBytes=fs.readFileSync(path.join(f.root,state.deliveries[state.delivery].path));
+  assert.ok(manifest.files.some(file=>file.path===name),'Original manifest spelling must be retained');
+  const proof='production/runs/SIMULATED/package-review.log';put(f.root,proof,'SIMULATED observed package review');
+  const details={product_name:state.plan.project_name,runtime_audit:{unapproved_services_absent:true,credentials_absent:true,private_debug_data_absent:true},maps:state.plan.target.maps,cultures:state.plan.target.cultures,credits_locations:['SIMULATED credits'],known_issues:[],support:'SIMULATED support',rollback:'SIMULATED rollback',proofs:[proof]};
+  const result=observation(f,'package',['payload','prerequisites','credits','known-issues','support-rollback'],{context:{delivery_id:state.delivery},environment:'ShippingGame',details,artifacts:[proof]});
+  assert.equal(result.result,blocked?'blocked':'passed',name);
+  const report=core.receipt(f.root,load(f.root),result.receipt_id).report,contract=report.checks.find(check=>check.id==='evidence-contract');
+  assert.equal(contract.result,blocked?'blocked':'passed',name);if(blocked)assert.match(contract.observation,/Private studio configuration/);
+  const gate=core.gateCheck(f.root,'ship-ready',{engineRoot:f.engine});assert.equal(gate.errors.some(error=>error.startsWith('Missing current package:')),blocked,name);
+  assert.equal(core.activeFailures(f.root,load(f.root)).some(value=>value.id===result.receipt_id),blocked,name);
+  assert.deepEqual(fs.readFileSync(path.join(f.root,state.deliveries[state.delivery].path)),manifestBytes);
+ }
+});
+
+test('review J01 unsafe plan keys fail before writes and intact legacy plans can be repaired',()=>{
+ for(const key of ['constructor','__proto__']){
+  for(const location of ['root','profile','array']){
+   const f=fixture({initialize:false}),bad=plan();bad.metadata={nested:[{}]};
+   const target=location==='root'?bad:location==='profile'?bad.profile:bad.metadata.nested[0];
+   Object.defineProperty(target,key,{value:'SIMULATED imported field',enumerable:true,configurable:true});
+   assert.throws(()=>core.initialize(f.root,bad),/Unsupported protected plan key/);
+   assert.equal(fs.existsSync(path.join(f.root,statePath)),false);
+   assert.equal(fs.existsSync(path.join(f.root,'production/unreal/history')),false);
+   core.initialize(f.root,plan());const before=fs.readFileSync(path.join(f.root,statePath));
+   assert.throws(()=>core.updatePlan(f.root,bad,{...approval,revision:0}),/Unsupported protected plan key/);
+   assert.deepEqual(fs.readFileSync(path.join(f.root,statePath)),before);assert.equal(history(f.root).length,1);
+  }
+  // Simulate an intact snapshot admitted by the earlier validator. Do not edit
+  // or rehash existing journal bytes to manufacture a repairable legacy record.
+  const f=fixture({initialize:false}),seed=load(fixture().root);seed.adoption=null;
+  Object.defineProperty(seed.plan.profile,key,{value:'SIMULATED older imported field',enumerable:true,configurable:true});
+  seed.plan_hash=planHash(seed.plan);seed.scope_hash=scopeHash(seed.plan);
+  withWrite(f.root,()=>commit(f.root,seed,'SIMULATED older initialization',{},-1));
+  const original=fs.readFileSync(path.join(f.root,'production/unreal/history/00000000.json'));
+  assert.equal(core.nextAction(f.root).action,'repair-plan');assert.throws(()=>core.status(f.root),/Unsupported protected plan key/);
+  assert.throws(()=>core.updatePlan(f.root,plan(),{revision:0}),/approval/);
+  assert.throws(()=>core.updatePlan(f.root,plan(),{...approval,revision:1}),/revision conflict/);
+  core.updatePlan(f.root,plan(),{...approval,revision:0});
+  assert.equal(core.status(f.root).stage,'concept');assert.deepEqual(load(f.root).plan,plan());
+  assert.deepEqual(fs.readFileSync(path.join(f.root,'production/unreal/history/00000000.json')),original);
+  const events=history(f.root);assert.equal(events.length,2);
+  assert.ok(events[1].changes.some(change=>JSON.stringify(change.path)==='["plan","profile"]'));
+  assert.ok(events[1].changes.every(change=>!change.path.some(part=>['constructor','__proto__'].includes(part))));
+  core.updatePlan(f.root,{...plan(),project_name:'SIMULATED later authorized update'},{...approval,revision:1});assert.equal(load(f.root).revision,2);
+  const damaged=fixture(),event=readJson(damaged.root,'production/unreal/history/00000000.json');
+  event.changes.push({path:['plan','profile',key],value:'SIMULATED invalid journal path'});
+  const {hash,...body}=event;event.hash=digest(body);put(damaged.root,'production/unreal/history/00000000.json',event);
+  assert.throws(()=>load(damaged.root),/Invalid Unreal journal change/);
+ }
+ const f=fixture({initialize:false}),valid=plan();valid.metadata={labels:['constructor','__proto__']};valid.features[0].id='constructor';
+ core.initialize(f.root,valid);assert.deepEqual(load(f.root).plan,valid);
+});
+
+test('review J02 journal changes roundtrip own keys that also exist on Object prototype',()=>{
+ const f=fixture({initialize:false}),original=plan();original.metadata={};core.initialize(f.root,original);
+ const firstEvent=fs.readFileSync(path.join(f.root,'production/unreal/history/00000000.json'));
+ for(const key of ['toString','valueOf','hasOwnProperty','toLocaleString','isPrototypeOf','propertyIsEnumerable','__defineGetter__','__lookupSetter__']){
+  for(const value of ['SIMULATED added','SIMULATED changed',null]){
+   const changed=structuredClone(load(f.root).plan);
+   if(value===null)delete changed.metadata[key];else changed.metadata[key]=value;
+   core.updatePlan(f.root,changed,{revision:load(f.root).revision});
+   assert.deepEqual(load(f.root).plan,changed);assert.equal(Object.hasOwn(load(f.root).plan.metadata,key),value!==null);
+  }
+ }
+ assert.equal(load(f.root).revision,24);assert.deepEqual(load(f.root).plan,original);assert.equal(history(f.root).length,25);
+ assert.deepEqual(fs.readFileSync(path.join(f.root,'production/unreal/history/00000000.json')),firstEvent);
+});
+
+test('review I01 caught fresh-record IO failures preserve readable history and safe retry',()=>{
+ const inject=(eventPath,mode,operation)=>{
+  const open=fs.openSync,write=fs.writeFileSync,sync=fs.fsyncSync;let owned=null,triggered=false;
+  fs.openSync=function(file,...args){const fd=open.call(this,file,...args);if(path.basename(String(file))===path.basename(eventPath)&&fs.realpathSync.native(file).toLowerCase()===fs.realpathSync.native(eventPath).toLowerCase())owned=fd;return fd;};
+  fs.writeFileSync=function(fd,...args){
+   if(fd===owned&&!triggered&&mode!=='sync-error'){
+    triggered=true;write.call(this,fd,'{"SIMULATED partial');
+    if(mode==='replacement'){fs.renameSync(eventPath,eventPath+'.SIMULATED-owned');write.call(this,eventPath,'SIMULATED unrelated replacement');}
+    throw Object.assign(Error('SIMULATED write failure'),{code:'ENOSPC'});
+   }return write.call(this,fd,...args);
+  };
+  fs.fsyncSync=function(fd){if(fd===owned&&!triggered&&mode==='sync-error'){triggered=true;throw Object.assign(Error('SIMULATED sync failure'),{code:'EIO'});}return sync.call(this,fd);};
+  try{assert.throws(operation,/SIMULATED (?:write|sync) failure/);}finally{fs.openSync=open;fs.writeFileSync=write;fs.fsyncSync=sync;}
+  assert.equal(triggered,true);
+ };
+ for(const mode of ['partial-write','sync-error']){
+  const f=fixture(),before=load(f.root),events=history(f.root),event=path.join(f.root,'production/unreal/history/00000001.json');
+  inject(event,mode,()=>transaction(f.root,'SIMULATED failed operation',{},state=>{state.review_note='SIMULATED uncommitted';}));
+  assert.equal(fs.existsSync(event),false);assert.deepEqual(load(f.root),before);assert.deepEqual(history(f.root),events);assert.equal(fs.existsSync(path.join(f.root,'production/unreal/write.lock')),false);
+  transaction(f.root,'SIMULATED successful retry',{},state=>{state.review_note='SIMULATED committed retry';});assert.equal(load(f.root).review_note,'SIMULATED committed retry');
+  const fresh=fixture({initialize:false}),first=path.join(fresh.root,'production/unreal/history/00000000.json');
+  inject(first,mode,()=>core.initialize(fresh.root,plan()));assert.equal(fs.existsSync(path.join(fresh.root,'production/unreal/history')),false);assert.equal(fs.existsSync(path.join(fresh.root,statePath)),false);
+  assert.equal(core.initialize(fresh.root,plan()).ok,true);assert.equal(load(fresh.root).revision,0);
+ }
+ const replaced=fixture(),beforeBytes=fs.readFileSync(path.join(replaced.root,statePath)),event=path.join(replaced.root,'production/unreal/history/00000001.json');
+ inject(event,'replacement',()=>transaction(replaced.root,'SIMULATED failed replaced write',{},state=>{state.review_note='SIMULATED';}));
+ assert.equal(fs.readFileSync(event,'utf8'),'SIMULATED unrelated replacement');assert.ok(fs.existsSync(event+'.SIMULATED-owned'));assert.deepEqual(fs.readFileSync(path.join(replaced.root,statePath)),beforeBytes);
+ const existing=put(replaced.root,'production/runs/SIMULATED-existing.json','SIMULATED preserved');assert.throws(()=>freshJson(replaced.root,'production/runs/SIMULATED-existing.json',{SIMULATED:true}),/EEXIST/);assert.equal(fs.readFileSync(existing,'utf8'),'SIMULATED preserved');
+ const cached=fixture(),rename=fs.renameSync;let failed=false;
+ fs.renameSync=function(source,destination){if(!failed&&path.basename(String(destination))===path.basename(statePath)&&fs.realpathSync.native(destination).toLowerCase()===fs.realpathSync.native(path.join(cached.root,statePath)).toLowerCase()){failed=true;throw Error('SIMULATED state cache replacement failure');}return rename.call(this,source,destination);};
+ try{assert.throws(()=>transaction(cached.root,'SIMULATED committed journal',{},state=>{state.review_note='SIMULATED retain committed event';}),/state cache replacement failure/);}finally{fs.renameSync=rename;}
+ assert.equal(failed,true);assert.equal(history(cached.root).length,2);assert.throws(()=>load(cached.root),/state differs/);
+ recoverState(cached.root,approval);assert.equal(load(cached.root).review_note,'SIMULATED retain committed event');assert.equal(history(cached.root).length,3);
+});
+
+test('review H01 native Windows plans reject negated labels and older plans remain repairable',()=>{
+ const f=fixture();
+ for(const os of ['Linux (not Windows)','Ubuntu Linux with Windows compatibility','macOS / Windows compatibility layer','not Windows','non-Windows','no Windows']){
+  assert.equal(windowsOS(os),false);const invalid=plan();invalid.hardware[0].os=os;const before=fs.readFileSync(path.join(f.root,statePath),'utf8');
+  assert.throws(()=>core.updatePlan(f.root,invalid,{...approval,revision:load(f.root).revision}),/Windows/);assert.equal(fs.readFileSync(path.join(f.root,statePath),'utf8'),before);
+ }
+ for(const os of ['Windows 11 x64','Microsoft Windows 10 Pro','SIMULATED WINDOWS 11'])assert.equal(windowsOS(os),true);
+ const legacy=plan();legacy.hardware[0].os='not Windows';
+ transaction(f.root,'SIMULATED-retained-plan-from-older-validation',{},state=>{state.plan=legacy;state.plan_hash=planHash(legacy);state.scope_hash=scopeHash(legacy);});
+ const retained=history(f.root).length;assert.equal(core.nextAction(f.root).action,'repair-plan');assert.equal(history(f.root).length,retained);
+ assert.throws(()=>core.updatePlan(f.root,plan(),{revision:load(f.root).revision}),/Actual user approval/);
+ assert.throws(()=>core.updatePlan(f.root,plan(),{...approval,revision:load(f.root).revision-1}),/revision conflict/);assert.equal(history(f.root).length,retained);
+ assert.equal(core.updatePlan(f.root,plan(),{...approval,revision:load(f.root).revision}).ok,true);assert.equal(core.checkedState(f.root).plan.hardware[0].os,'SIMULATED Windows');
+ assert.equal(history(f.root).length,retained+1);
+ const corrupted=readJson(f.root,statePath);corrupted.plan.hardware[0].os='not Windows';put(f.root,statePath,corrupted);
+ assert.equal(core.nextAction(f.root).action,'recover-records');assert.throws(()=>core.updatePlan(f.root,plan(),{...approval,revision:corrupted.revision}),/state differs|protected history/);
+});
+
+test('review G02 interrupted signing parents retain usable process birth identity',()=>{
+ for(const action of ['signature-verification','signed-copy-seal']){
+  const record={pid:process.pid,action,started_at:'2026-01-01T00:00:10.000Z'};
+  assert.equal(ownerAlive(record,{inspect:()=>({exists:true,created_at:'2026-01-01T00:00:00.000Z'})}),true);
+  assert.equal(ownerAlive(record,{inspect:()=>({exists:true,created_at:'2026-01-01T00:00:20.000Z'})}),false);
+  assert.throws(()=>ownerAlive({...record,started_at:'broken'},{inspect:()=>({exists:true,created_at:now()})}),/damaged acquisition/);
+  assert.equal(ownerAlive({...record,pid_recorded_at:now()},{inspect:()=>({exists:true,created_at:'2026-01-01T00:00:20.000Z'})}),true);
+  if(process.platform==='win32'){assert.equal(ownerAlive({...record,started_at:'2000-01-01T00:00:00.000Z'}),false);assert.equal(ownerAlive({...record,started_at:now()}),true);}
+ }
+ assert.equal(ownerAlive({pid:process.pid,action:'package',started_at:'2000-01-01T00:00:00.000Z'},{inspect:()=>{throw Error('Do not guess child ownership from a pre-spawn time');}}),true);
+});
+
 test('process recovery distinguishes the actual owner from a later recycled PID without inspecting engines',()=>{
  const acquired='2026-01-01T00:00:10.000Z',record={pid:process.pid,acquired_at:acquired};
  assert.equal(ownerAlive(record,{inspect:()=>({exists:true,created_at:'2026-01-01T00:00:00.000Z'})}),true);
@@ -346,4 +595,210 @@ test('SIMULATED selected saves services purchases privacy and multiple channels 
  core.beginLaunch(f.root,{...approval,engineRoot:f.engine});assert.match(core.gateCheck(f.root,'launch',{engineRoot:f.engine}).errors.join(' '),/distribution \/ steam/);await recordRequired(f,'launch');core.approveGate(f.root,'launch',{...approval,engineRoot:f.engine});assert.equal(load(f.root).stage,'live');assert.equal(Object.keys(load(f.root).publication.customer_verifications).length,2);
  assert.equal(core.gateCheck(f.root,'live',{engineRoot:f.engine}).ok,false);await recordRequired(f,'live');core.approveGate(f.root,'live',{...approval,engineRoot:f.engine});assert.equal(load(f.root).stage,'complete');assert.equal(core.nextAction(f.root).action,'wait');
  put(f.root,fixturePath,{schema:1,progress:'SIMULATED later fixture changed'});assert.equal(core.gateCheck(f.root,'live',{engineRoot:f.engine}).ok,false);
+});
+
+import {inspectLocal} from '../assets/unreal-project-template/tools/unreal/player-inventory.mjs';
+import {assertWin64} from '../assets/unreal-project-template/tools/unreal/pe-payload.mjs';
+import {definitionHash} from '../assets/unreal-project-template/tools/unreal/contract.mjs';
+test('broad repair B06 stale compile products cannot certify changed source',async()=>{
+ const f=fixture(),first=await run(f.root,'compile',f.config);assert.equal(first.ok,true);
+ const targetFile=path.join(f.root,'Binaries/Win64/FixtureEditor-Development.target'),stamp=fs.statSync(targetFile).mtimeMs;
+ put(f.root,'Source/Loop.cpp','SIMULATED changed code requiring compilation');put(f.root,'control.json',{missing:true});
+ const next=await run(f.root,'compile',f.config);assert.equal(next.ok,false);assert.equal(fs.statSync(targetFile).mtimeMs,stamp);
+ assert.notEqual(core.receipt(f.root,load(f.root),first.receipt_id).source_hash,core.receipt(f.root,load(f.root),next.receipt_id).source_hash);
+ return {new_source_certified:true,target_receipt_rewritten:false};
+});
+test('broad repair B07 content coverage requires every declared file',async()=>{
+ const f=fixture();put(f.root,'Content/Required.uasset','SIMULATED required content');const p=plan();p.content[0].paths=['Content/Main.umap','Content/Required.uasset'];core.updatePlan(f.root,p,{revision:load(f.root).revision});
+ const b=await run(f.root,'package',f.config);core.selectCandidate(f.root,b.receipt_id);
+ const result=observation(f,'content',['main-map'],{environment:'DevelopmentGame',method:'human',details:started=>({coverage:coverageInputs(load(f.root).plan,readJson(f.root,readJson(f.root,started.observation_plan).source.path),'content').map(entry=>({...entry,files:entry.files.filter(file=>file.path!=='Content/Required.uasset')}))})});
+ assert.equal(result.ok,false);
+});
+test('broad repair R03 portable collector rejects unrelated source and candidate-as-install',async()=>{
+ const f=fixture();await shippingDelivery(f,{format:'directory'});const m=deliveryFacts(f.root,load(f.root)),empty=path.join(f.container,'UnrelatedEmpty');fs.mkdirSync(empty);const candidate=path.join(f.root,m.source_folder),installed=installedCopy(f);
+ assert.throws(()=>inspectLocal({manifest:m,artifact:path.join(f.root,m.directory),install:installed.folder,source:empty,entryPoint:'Fixture.exe',environmentId:'SIMULATED remote',userData:'SIMULATED isolated'}),/payload differs/);
+ assert.throws(()=>inspectLocal({manifest:m,artifact:path.join(f.root,m.directory),install:candidate,source:path.join(f.root,m.directory),entryPoint:'Fixture.exe',environmentId:'SIMULATED remote',userData:'SIMULATED isolated'}),/overlaps/);
+ const moved=path.join(f.container,'MovedGame');fs.renameSync(f.root,moved);f.root=moved;assert.equal(validateInstallation(f.root,load(f.root),installed.installation),true);
+ const forged={...installed.installation,physical_root:m.candidate_physical_root,requested_install_root:m.candidate_physical_root};assert.throws(()=>validateInstallation(f.root,load(f.root),forged),/overlaps/);
+});
+test('broad repair B14 task completion rejects another runtime candidate',async()=>{
+ const f=fixture(),task={id:'observe-loop',stage:'concept',status:'ready',priority:0,owner:'SIMULATED',inputs:[],allowed_paths:['Source/Loop.cpp'],outcome:'SIMULATED verify current candidate',stop_condition:'SIMULATED done',dependencies:[],verification:{kind:'feature',checks:['complete-loop']}};
+ core.setTasks(f.root,[task],load(f.root).revision);const a=await run(f.root,'package',f.config);core.selectCandidate(f.root,a.receipt_id);
+ const observed=observation(f,'feature',['complete-loop'],{environment:'DevelopmentGame',method:'human',context:{task_id:task.id},details:started=>({coverage:coverageInputs(load(f.root).plan,readJson(f.root,readJson(f.root,started.observation_plan).source.path),'feature')})});assert.equal(observed.ok,true);
+ const b=await run(f.root,'package',f.config,{configuration:'Shipping'});core.selectCandidate(f.root,b.receipt_id);assert.notEqual(a.receipt_id,b.receipt_id);
+ assert.throws(()=>core.finishTask(f.root,task.id,[observed.receipt_id],{engineRoot:f.engine}),/fresh passed/);
+});
+test('broad repair B15 completed task evidence cannot be rewritten',()=>{
+ const f=fixture(),task={id:'review',stage:'concept',status:'ready',priority:0,owner:'SIMULATED',inputs:[],allowed_paths:[],outcome:'SIMULATED review',stop_condition:'SIMULATED done',dependencies:[],verification:{kind:'vision',checks:['player']}};core.setTasks(f.root,[task],load(f.root).revision);
+ const first=observation(f,'vision',['player'],{context:{task_id:task.id}});core.finishTask(f.root,task.id,[first.receipt_id]);const old=load(f.root).tasks[0].evidence;
+ assert.throws(()=>observation(f,'vision',['player'],{context:{task_id:task.id}}),/actionable current-stage task/);assert.throws(()=>core.finishTask(f.root,task.id,[first.receipt_id]),/immutable/);assert.deepEqual(load(f.root).tasks[0].evidence,old);
+});
+test('broad repair B16 defect resolution rejects an obsolete verification definition',async()=>{
+ const f=fixture();core.setDefects(f.root,[{id:'bug',severity:'major',description:'SIMULATED bug',verification:{kind:'automation',checks:['Fixture.Loop']}}],load(f.root).revision);
+ const checked=await run(f.root,'automation',f.config);assert.equal(checked.ok,true);const old=core.receipt(f.root,load(f.root),checked.receipt_id);
+ put(f.root,'production/new-fixture.txt','SIMULATED required new verification input');const p=plan();p.tests[0].inputs=['production/new-fixture.txt'];core.updatePlan(f.root,p,{revision:load(f.root).revision});assert.notEqual(old.definition_hash,definitionHash(load(f.root).plan,'automation'));
+ assert.throws(()=>core.resolveDefect(f.root,'bug',checked.receipt_id,{engineRoot:f.engine}),/fresh current-candidate/);assert.notEqual(load(f.root).defects[0].status,'resolved');
+});
+test('broad repair B17 local additional roots receive ownership coverage',()=>{
+ const f=fixture();enableFullInputs(f);put(f.root,'Fixture.uproject',{FileVersion:3,AdditionalRootDirectories:['ThirdParty']});put(f.root,'ThirdParty/Library/Source.cpp','SIMULATED external-origin source');
+ const snapshot=captureSource(f.root,{engineRoot:f.engine}),file=snapshot.files.find(file=>file.path==='ThirdParty/Library/Source.cpp');assert.ok(file);
+ const groups=ownershipRequirements(snapshot),covered=groups.some(g=>g.paths.some(p=>file.path===p||file.path.startsWith(p.endsWith('/')?p:p+'/')));assert.equal(covered,true);
+
+});
+test('broad repair B21 truncated x64 PE headers are rejected',()=>{
+ const f=fixture(),bytes=Buffer.alloc(70);bytes.write('MZ');bytes.writeUInt32LE(64,60);bytes.write('PE\0\0',64);bytes.writeUInt16LE(0x8664,68);const file=put(f.root,'Builds/bad.exe',bytes);assert.throws(()=>assertWin64(file),/Windows/);
+});
+test('review T01 Unreal keeps DLL-marked executable products as failed attempts and permits actual library products',async()=>{
+ const f=fixture(),stub=path.join(f.container,'engine-stub.mjs'),original=fs.readFileSync(stub,'utf8');assert.ok(original.includes('b.writeUInt16LE(2,150);'));fs.writeFileSync(stub,original.replace('b.writeUInt16LE(2,150);','b.writeUInt16LE(0x2002,150);'));
+ const failed=await run(f.root,'package',f.config,{configuration:'Shipping'});assert.equal(failed.result,'failed');const retained=core.receipt(f.root,load(f.root),failed.receipt_id);assert.match(retained.report.details.validation_error,/DLL image cannot launch directly/);assert.equal(core.activeFailures(f.root,load(f.root)).length,1);assert.throws(()=>core.selectCandidate(f.root,failed.receipt_id),/successful managed/);assert.equal(load(f.root).candidate,null);
+ fs.writeFileSync(stub,original);const retried=await run(f.root,'package',f.config,{configuration:'Shipping',recheckOf:[failed.receipt_id]});assert.equal(retried.result,'passed');assert.equal(core.activeFailures(f.root,load(f.root)).length,0);core.selectCandidate(f.root,retried.receipt_id);assert.equal(load(f.root).candidate,retried.receipt_id);assert.equal(core.receipt(f.root,load(f.root),failed.receipt_id).result,'failed');
+ const raw=readJson(f.root,'Binaries/Win64/Fixture-Shipping.target'),bytes=fs.readFileSync(raw.BuildProducts[0].Path),flags=bytes.readUInt32LE(0x3c)+22;bytes.writeUInt16LE(bytes.readUInt16LE(flags)|0x2000,flags);const dll=put(f.root,'Binaries/Win64/ActualLibrary.dll',bytes);raw.BuildProducts.push({Path:fs.realpathSync.native(dll),Type:'DynamicLibrary'});
+ const expected={name:'Fixture',configuration:'Shipping',type:'Game'},project=fs.realpathSync.native(f.root),engine=fs.realpathSync.native(f.engine);assert.equal(targetResults(project,engine,raw,expected).products.length,2);assert.equal(assertWin64(dll),true);raw.BuildProducts[1].Type='Executable';assert.throws(()=>targetResults(project,engine,raw,expected),/DLL image cannot launch directly/);
+});
+test('broad repair R09 Windows hardware rejects a Linux profile before changing state',()=>{const f=fixture(),p=plan(),before=load(f.root);p.hardware[0].os='SIMULATED Ubuntu Linux';assert.throws(()=>core.updatePlan(f.root,p,{...approval,revision:before.revision}),/Windows/);assert.deepEqual(load(f.root),before);});
+test('broad repair B18 prerequisites reject a contradictory non-Windows baseline',async()=>{
+ const f=fixture();await shippingDelivery(f,{format:'directory'});const installed=installedCopy(f),proof='production/runs/broad-proof.txt';put(f.root,proof,'SIMULATED observations');
+ const details={installation_inventory:installed.inventory,environment_id:installed.installation.environment_id,user_data_identity:installed.installation.user_data_identity,baseline:{id:installed.installation.environment_id,os:'SIMULATED Ubuntu Linux',architecture:'x64',engine_installed:false,development_tools_installed:false,preexisting_non_os_prerequisites:[]},runtime_components:[],before:[],after:[],delivery_steps:[{action:'SIMULATED delivery',result:'passed'}],logs:[proof],channels:['direct']};
+ for(const [os,expected] of [['SIMULATED Ubuntu Linux',false],['not Windows',false],['SIMULATED Windows 11 x64',true]]){
+  details.baseline.os=os;details.player_started_at=now();const result=observation(f,'prerequisites',['clean-baseline','delivery','first-launch'],{environment:'CleanWindows',method:'human',context:{delivery_id:load(f.root).delivery},details,artifacts:[proof,installed.inventory]});assert.equal(result.ok,expected,JSON.stringify(result));
+ }
+});
+test('broad repair B03 reserved incoming check IDs leave state and history unchanged',()=>{const f=fixture(),spec={kind:'vision',checks:['player'],actor:'SIMULATED observer',environment:'planning',context:{}},planned=core.planObservation(f.root,spec),proof='production/runs/broad-proof.txt';put(f.root,proof,'SIMULATED proof');const report='production/runs/broad-reserved-report.json';put(f.root,report,{schema_version:1,kind:'vision',method:'review',result:'passed',actor:spec.actor,environment:spec.environment,observation_plan:planned.observation_plan,started_at:now(),finished_at:now(),context:{},checks:[{id:'player',result:'passed',observation:'SIMULATED actual player'},{id:'candidate-stability',result:'passed',observation:'SIMULATED extra check'}],artifacts:[proof]});const before=load(f.root),events=history(f.root);assert.throws(()=>core.recordObservation(f.root,report),/reserved/);assert.deepEqual(load(f.root),before);assert.deepEqual(history(f.root),events);});
+
+test('broad repair B06 accepts a no-op compile only with the same managed source and tool binding',async()=>{const f=fixture(),first=await run(f.root,'compile',f.config);assert.equal(first.ok,true);put(f.root,'control.json',{missing:true});const next=await run(f.root,'compile',f.config);assert.equal(next.ok,true);assert.equal(core.receipt(f.root,load(f.root),next.receipt_id).report.details.compile_provenance.reused,true);});
+
+
+test('version 0.24.1 C01 rejects an oversized pretty state before changing journal or cache',()=>{
+ const f=fixture(),task=index=>({id:'queued-'+index,stage:'production',status:'ready',priority:index,owner:'SIMULATED owner',inputs:[],allowed_paths:[],outcome:'SIMULATED '+ 'x'.repeat(350),stop_condition:'SIMULATED stop',dependencies:[],verification:{kind:'vision',checks:['player']}}),tasks=Array.from({length:3436},(_,i)=>task(i)),before=load(f.root),events=history(f.root),bytes=fs.readFileSync(path.join(f.root,statePath));assert.ok(Buffer.byteLength(JSON.stringify({...before,tasks}))<2*1024*1024);assert.ok(Buffer.byteLength(JSON.stringify({...before,tasks},null,2))>2*1024*1024);
+ assert.throws(()=>core.setTasks(f.root,tasks,before.revision),/supported record size/);assert.deepEqual(load(f.root),before);assert.deepEqual(history(f.root),events);assert.deepEqual(fs.readFileSync(path.join(f.root,statePath)),bytes);
+});
+test('version 0.24.1 C01 exact stored-size boundaries and journal limits fail before mutation',()=>{
+ const limit=2*1024*1024;for(const wanted of [limit-1,limit]){const f=fixture(),base={...load(f.root),review_padding:''};base.revision++;const count=wanted-Buffer.byteLength(JSON.stringify(base,null,2)+'\n');transaction(f.root,'SIMULATED boundary',{},state=>{state.review_padding='x'.repeat(count);});assert.equal(fs.statSync(path.join(f.root,statePath)).size,wanted);const before=load(f.root),events=history(f.root);assert.throws(()=>transaction(f.root,'SIMULATED overflow',{},state=>{state.review_padding+='xx';}),/supported record size/);assert.deepEqual(load(f.root),before);assert.deepEqual(history(f.root),events);}
+ const f=fixture(),before=load(f.root),events=history(f.root);assert.throws(()=>transaction(f.root,'SIMULATED huge detail',{note:'x'.repeat(8*1024*1024)},()=>{}),/history event.*supported record size/);assert.deepEqual(load(f.root),before);assert.deepEqual(history(f.root),events);
+});
+test('version 0.24.1 C01 recovery replaces an oversized cache from a valid supported head',()=>{
+ const f=fixture(),before=load(f.root);fs.writeFileSync(path.join(f.root,statePath),' '.repeat(2*1024*1024)+JSON.stringify(before));assert.throws(()=>load(f.root),/bounded regular JSON/);const recovered=recoverState(f.root,approval);assert.equal(load(f.root).revision,before.revision+1);assert.ok(fs.statSync(path.join(f.root,recovered.backup)).size>2*1024*1024);assert.ok(fs.statSync(path.join(f.root,statePath)).size<2*1024*1024);
+});
+test('version 0.24.1 C02 compile Automation and package tasks finish with managed task context',async()=>{
+ for(const [action,kind,checks]of [['compile','compile',['target-receipt','run-completion']],['automation','automation',['Fixture.Loop']],['package','build',['target-receipt','package-payload','run-completion']]]){const f=fixture(),task={id:'verify-loop',stage:'concept',status:'ready',priority:0,owner:'SIMULATED',inputs:[],allowed_paths:['Source/Loop.cpp'],outcome:'SIMULATED '+kind,stop_condition:'SIMULATED verified',dependencies:[],verification:{kind,checks}};core.setTasks(f.root,[task],load(f.root).revision);const checked=await run(f.root,action,f.config,{taskId:task.id});assert.equal(checked.ok,true,JSON.stringify(checked));assert.equal(core.receipt(f.root,load(f.root),checked.receipt_id).report.context.task_id,task.id);assert.equal(core.finishTask(f.root,task.id,[checked.receipt_id],{engineRoot:f.engine}).ok,true);}
+ const f=fixture(),p=plan();p.profile.signing=true;core.updatePlan(f.root,p,{...approval,revision:load(f.root).revision});const built=await run(f.root,'package',f.config,{configuration:'Shipping'});core.selectCandidate(f.root,built.receipt_id);const files=['Fixture.exe','Fixture/Binaries/Win64/Fixture-Shipping.exe'];configureSigning(f.root,{entry_point:files[0],files,expected_thumbprints:[thumb],timestamp_required:true},approval);const copy=prepareSignedCopy(f.root,{...approval,engineRoot:f.engine});for(const file of files)fakeSigned(path.join(f.root,copy.folder,file));const task={id:'verify-signing',stage:'concept',status:'ready',priority:0,owner:'SIMULATED',inputs:[],allowed_paths:['Builds'],outcome:'SIMULATED verify signed copy',stop_condition:'SIMULATED trusted',dependencies:[],verification:{kind:'signing',checks:['payload','trust','signer']}};core.setTasks(f.root,[task],load(f.root).revision);const sealed=sealSignedCopy(f.root,copy.copy_id,{engineRoot:f.engine,verify:signatureProof,taskId:task.id});assert.equal(sealed.ok,true);assert.equal(core.finishTask(f.root,task.id,[sealed.signing_receipt_id],{engineRoot:f.engine}).ok,true);
+});
+test('version 0.24.1 C02 wrong task identities cannot launch or consume another task proof',async()=>{
+ const f=fixture(),task=id=>({id,stage:'concept',status:'ready',priority:0,owner:'SIMULATED',inputs:[],allowed_paths:[],outcome:'SIMULATED compile',stop_condition:'SIMULATED compiled',dependencies:[],verification:{kind:'compile',checks:['target-receipt']}});core.setTasks(f.root,[task('first'),task('second')],load(f.root).revision);const before=load(f.root);await assert.rejects(run(f.root,'compile',f.config,{taskId:'missing'}),/actionable current-stage task/);assert.deepEqual(load(f.root),before);const checked=await run(f.root,'compile',f.config,{taskId:'first'});assert.equal(checked.ok,true);assert.throws(()=>core.finishTask(f.root,'second',[checked.receipt_id],{engineRoot:f.engine}),/own matching/);
+});
+test('version 0.24.1 C04 task completion rechecks declared fixture bytes',async()=>{
+ const f=fixture(),p=plan(),input='production/fixture.txt';put(f.root,input,'SIMULATED before');p.profile.saves=true;p.save_contract={version:1,supported_versions:[1],backup_policy:'SIMULATED backup',migration_policy:'SIMULATED migrate',recovery_policy:'SIMULATED recovery',rollback_policy:'SIMULATED rollback',fixtures:[{id:'fresh',path:input}]};core.updatePlan(f.root,p,{...approval,revision:load(f.root).revision});const task={id:'verify-save',stage:'concept',status:'ready',priority:0,owner:'SIMULATED',inputs:[input],allowed_paths:[],outcome:'SIMULATED verify fixture',stop_condition:'SIMULATED verified',dependencies:[],verification:{kind:'save',checks:['new-save']}};core.setTasks(f.root,[task],load(f.root).revision);const built=await run(f.root,'package',f.config);core.selectCandidate(f.root,built.receipt_id);
+ const checked=observation(f,'save',['new-save'],{context:{task_id:task.id},method:'human',environment:'DevelopmentGame',artifacts:[input],details:{contract_hash:digest(p.save_contract),synthetic_or_copied_data:true,fixtures:[{id:'fresh',proofs:[input]}]}});assert.equal(checked.ok,true);put(f.root,input,'SIMULATED after');assert.throws(()=>core.finishTask(f.root,task.id,[checked.receipt_id],{engineRoot:f.engine}),/fresh passed/);assert.notEqual(load(f.root).tasks[0].status,'done');put(f.root,input,'SIMULATED before');assert.equal(core.finishTask(f.root,task.id,[checked.receipt_id],{engineRoot:f.engine}).ok,true);
+});
+test('version 0.24.1 C05 objective edits invalidate task proof while administrative edits preserve it',()=>{
+ const f=fixture(),task={id:'review',stage:'concept',status:'ready',priority:0,owner:'SIMULATED',inputs:[],allowed_paths:[],outcome:'SIMULATED original design',stop_condition:'SIMULATED original',dependencies:[],verification:{kind:'vision',checks:['player']}};core.setTasks(f.root,[task],load(f.root).revision);const old=observation(f,'vision',['player'],{context:{task_id:task.id}});task.outcome='SIMULATED incompatible design';task.stop_condition='SIMULATED revised';core.setTasks(f.root,[task],load(f.root).revision);assert.throws(()=>core.finishTask(f.root,task.id,[old.receipt_id]),/fresh passed/);const current=observation(f,'vision',['player'],{context:{task_id:task.id}});task.owner='SIMULATED new owner';task.priority=5;task.notes='SIMULATED administrative note';core.setTasks(f.root,[task],load(f.root).revision);assert.equal(core.finishTask(f.root,task.id,[current.receipt_id]).ok,true);
+});
+test('version 0.24.1 C05 task changes during an observation retain a failed attempt',()=>{
+ const f=fixture(),task={id:'review',stage:'concept',status:'ready',priority:0,owner:'SIMULATED',inputs:[],allowed_paths:[],outcome:'SIMULATED original',stop_condition:'SIMULATED done',dependencies:[],verification:{kind:'vision',checks:['player']}};core.setTasks(f.root,[task],load(f.root).revision);const failed=observation(f,'vision',['player'],{context:{task_id:task.id},mutate:()=>{task.outcome='SIMULATED changed during observation';core.setTasks(f.root,[task],load(f.root).revision);}});assert.equal(failed.ok,false);assert.equal(core.receipt(f.root,load(f.root),failed.receipt_id).report.checks.find(check=>check.id==='task-stability').result,'failed');const fresh=observation(f,'vision',['player'],{context:{task_id:task.id},supersedes:[failed.receipt_id]});assert.equal(fresh.ok,true);assert.equal(core.finishTask(f.root,task.id,[fresh.receipt_id]).ok,true);
+});
+test('version 0.24.1 C08 completed releases reject governing edits until an approved reopen',async()=>{
+ const f=fixture();enableFullInputs(f);for(const stage of ['concept','preproduction','prototype']){await recordRequired(f,stage);core.approveGate(f.root,stage,{...approval,engineRoot:f.engine});}const built=await run(f.root,'package',f.config);core.selectCandidate(f.root,built.receipt_id);for(const stage of ['vertical-slice','production','alpha','beta']){await recordRequired(f,stage);core.approveGate(f.root,stage,{...approval,engineRoot:f.engine});}await shippingDelivery(f,{format:'directory'});for(const stage of ['release-candidate','ship-ready']){await recordRequired(f,stage);core.approveGate(f.root,stage,{...approval,engineRoot:f.engine});}core.beginLaunch(f.root,{...approval,engineRoot:f.engine});await recordRequired(f,'launch');core.approveGate(f.root,'launch',{...approval,engineRoot:f.engine});assert.equal(load(f.root).stage,'complete');
+ const before=load(f.root),events=history(f.root),p=structuredClone(before.plan);put(f.root,'production/new-input.txt','SIMULATED required fixture');p.tests[0].inputs=['production/new-input.txt'];assert.throws(()=>core.updatePlan(f.root,p,{revision:before.revision}),/Reopen the completed workflow/);assert.deepEqual(load(f.root),before);assert.deepEqual(history(f.root),events);core.reopen(f.root,'release-candidate',approval);core.updatePlan(f.root,p,{revision:load(f.root).revision});assert.notEqual(core.nextAction(f.root,{engineRoot:f.engine}).action,'wait');assert.equal(core.gateCheck(f.root,'ship-ready',{engineRoot:f.engine}).ok,false);
+});
+test('version 0.24.1 C09 delivery and installation keep the approved signed launch entry point',async()=>{
+ const f=fixture(),p=plan();p.profile.signing=true;core.updatePlan(f.root,p,{...approval,revision:load(f.root).revision});const built=await run(f.root,'package',f.config,{configuration:'Shipping'});core.selectCandidate(f.root,built.receipt_id);const runtime='Fixture/Binaries/Win64/Fixture-Shipping.exe';configureSigning(f.root,{entry_point:runtime,files:[runtime],expected_thumbprints:[thumb],timestamp_required:true},approval);const copy=prepareSignedCopy(f.root,{...approval,engineRoot:f.engine});fakeSigned(path.join(f.root,copy.folder,runtime));const sealed=sealSignedCopy(f.root,copy.copy_id,{engineRoot:f.engine,verify:signatureProof});assert.equal(sealed.ok,true);core.selectCandidate(f.root,sealed.receipt_id);const delivery=createDelivery(f.root,{engineRoot:f.engine,format:'directory'});selectDelivery(f.root,delivery.delivery_id);assert.equal(deliveryFacts(f.root,load(f.root)).entry_point,runtime);assert.throws(()=>installedCopy(f),/approved signed entry point/);
+ const destination=path.join(f.container,'DirectRuntimeInstall');fs.cpSync(path.join(f.root,copy.folder),destination,{recursive:true});const good=inspectInstallation(f.root,{install:destination,entryPoint:runtime,environmentId:'SIMULATED clean',userData:'SIMULATED isolated'});assert.equal(validateInstallation(f.root,load(f.root),good.installation),true);assert.throws(()=>validateInstallation(f.root,load(f.root),{...good.installation,entry_point:'Fixture.exe'}),/approved signed entry point/);
+ const manifest=deliveryFacts(f.root,load(f.root)),output=path.join(f.container,'should-not-exist.json'),args=['-NoProfile','-ExecutionPolicy','Bypass','-File',path.join(template,'tools/unreal/player-inventory.ps1'),'-Manifest',path.join(f.root,load(f.root).deliveries[load(f.root).delivery].path),'-Artifact',path.join(f.root,manifest.directory),'-Install',destination,'-Source',path.join(f.root,manifest.source_folder),'-EntryPoint','Fixture.exe','-EnvironmentId','SIMULATED clean','-UserData','SIMULATED isolated','-Out',output];const rejected=spawnSync('powershell.exe',args,{encoding:'utf8',timeout:30000});assert.notEqual(rejected.status,0);assert.match(rejected.stderr,/approved signed entry point/);assert.equal(fs.existsSync(output),false);
+});
+test('version 0.24.1 C10 cross-file changes fail sealing and a stable retry clears the failure',async()=>{
+ const f=fixture(),p=plan();p.profile.signing=true;core.updatePlan(f.root,p,{...approval,revision:load(f.root).revision});const built=await run(f.root,'package',f.config,{configuration:'Shipping'});core.selectCandidate(f.root,built.receipt_id);const files=['Fixture.exe','Fixture/Binaries/Win64/Fixture-Shipping.exe'];configureSigning(f.root,{entry_point:files[0],files,expected_thumbprints:[thumb],timestamp_required:true},approval);const copy=prepareSignedCopy(f.root,{...approval,engineRoot:f.engine});for(const file of files)fakeSigned(path.join(f.root,copy.folder,file));const saved=new Map(files.map(file=>[path.join(f.root,copy.folder,file),fs.readFileSync(path.join(f.root,copy.folder,file))]));let first;
+ const failed=sealSignedCopy(f.root,copy.copy_id,{engineRoot:f.engine,verify:file=>{const proof=signatureProof(file);if(first){const bytes=fs.readFileSync(first);bytes[700]^=1;fs.writeFileSync(first,bytes);}else first=file;return proof;}});assert.equal(failed.ok,false);assert.equal(core.receipt(f.root,load(f.root),failed.receipt_id).report.checks.find(check=>check.id==='payload-stability').result,'failed');assert.equal(Object.keys(load(f.root).receipts).map(id=>core.receipt(f.root,load(f.root),id)).some(value=>value.producer==='signed-copy'),false);for(const [file,bytes]of saved)fs.writeFileSync(file,bytes);const passed=sealSignedCopy(f.root,copy.copy_id,{engineRoot:f.engine,verify:signatureProof,recheckOf:[failed.receipt_id]});assert.equal(passed.ok,true);core.selectCandidate(f.root,passed.receipt_id);assert.equal(core.activeFailures(f.root,load(f.root)).length,0);
+});
+test('version 0.24.1 C12 Unreal rejects nonexistent calendar dates in rights observations',async()=>{
+ const {timestamp}=await import('../assets/unreal-project-template/tools/unreal/contract.mjs');assert.throws(()=>timestamp('2026-02-30T00:00:00Z','SIMULATED'),/observed UTC/);const invalid=fixture();assert.throws(()=>core.acceptDefect(invalid.root,'missing',{...approval,workaround:'SIMULATED',expires:'2028-02-30T00:00:00Z'}),/future review\/expiry date/);timestamp('2024-02-29T00:00:00Z','SIMULATED valid leap day');const f=fixture(),proof='production/rights-proof.txt';put(f.root,proof,'SIMULATED reviewed rights');const checked=observation(f,'rights',['engine-terms','assets-plugins','credits-notices'],{artifacts:[proof],details:started=>({entries:ownershipRequirements(readJson(f.root,readJson(f.root,started.observation_plan).source.path)).map(group=>({id:group.id,input_hash:group.input_hash,status:'licensed',provider:'SIMULATED',rights:'SIMULATED',reviewer:'SIMULATED',reviewed_at:'2026-02-30T00:00:00Z',proofs:[proof]}))})});assert.equal(checked.ok,false);
+});
+
+test('hardening D01 native Unreal project boundaries reject nonregular and ambiguous descriptors before writes',()=>{
+ const f=fixture(),nested=path.join(f.root,'Nested');fs.mkdirSync(path.join(nested,'Other.uproject'),{recursive:true});put(f.root,'production/hardening-queue.json',[]);const before=load(f.root),events=history(f.root);
+ assert.throws(()=>main(['set-tasks','--project',nested,'--file','production/hardening-queue.json','--revision',String(before.revision)]),/nonregular/);
+ assert.deepEqual(load(f.root),before);assert.deepEqual(history(f.root),events);
+ const normal=path.join(f.root,'OrdinaryFolder');fs.mkdirSync(normal);assert.equal(main(['status','--project',normal]).revision,before.revision);
+ const ambiguous=path.join(f.root,'Ambiguous');put(ambiguous,'A.uproject',{FileVersion:3});put(ambiguous,'B.uproject',{FileVersion:3});assert.throws(()=>main(['status','--project',ambiguous]),/exactly one/);
+});
+
+test('hardening D02 retirement freshness binds original plan rather than report filing date',()=>{
+ const f=fixture(),checks=['player','core-loop','scope','risks'],spec={kind:'vision',checks,environment:'planning',actor:'SIMULATED observer',context:{}},planned=core.planObservation(f.root,spec),proof='production/runs/hardening/proof.txt';put(f.root,proof,'SIMULATED observed proof');
+ const raw={schema_version:1,kind:'vision',method:'review',result:'passed',actor:spec.actor,environment:spec.environment,observation_plan:planned.observation_plan,started_at:now(),finished_at:now(),context:{},checks:checks.map(id=>({id,result:'passed',observation:'SIMULATED actual observation'})),artifacts:[proof]},relative='production/runs/hardening/original.json';put(f.root,relative,raw);assert.equal(core.recordObservation(f.root,relative).ok,true);
+ const failed=observation(f,'vision',checks,{result:'failed'});core.retireEvidence(f.root,[failed.receipt_id],approval);assert.equal(core.gateCheck(f.root,'concept').ok,false);
+ const replay=core.recordObservation(f.root,relative);assert.equal(replay.ok,false);assert.equal(core.receipt(f.root,load(f.root),replay.receipt_id).report.checks.find(check=>check.id==='recovery-stability').result,'failed');
+ const relabelled='production/runs/hardening/relabelled.json';put(f.root,relabelled,{...raw,started_at:now(),finished_at:now()});const second=core.recordObservation(f.root,relabelled);assert.equal(second.ok,false);
+ const fresh=observation(f,'vision',checks,{supersedes:[replay.receipt_id,second.receipt_id]});assert.equal(fresh.ok,true);assert.equal(core.activeFailures(f.root,load(f.root)).length,0);assert.equal(core.gateCheck(f.root,'concept').ok,true);
+ assert.throws(()=>core.planObservation(f.root,{...spec,checks:['recovery-stability']}),/reserved/);
+});
+
+test('hardening D02 in-flight managed attempts retain recovery drift and require a new matching retry',async()=>{
+ const f=fixture(),old=observation(f,'vision',['player','core-loop','scope','risks']),stub=path.join(f.container,'engine-stub.mjs'),moduleUrl=new URL('../assets/unreal-project-template/tools/unreal/studio-core.mjs',import.meta.url).href;
+ const source=fs.readFileSync(stub,'utf8'),marker="console.log('SIMULATED engine stdout');";assert.ok(source.includes(marker));fs.writeFileSync(stub,source.replace(marker,marker+"\nif(control.retireId){const {retireEvidence}=await import("+JSON.stringify(moduleUrl)+");retireEvidence(root,[control.retireId],{confirm:true,approver:'SIMULATED',reason:'SIMULATED concurrent authorized retirement'});}\n"));
+ put(f.root,'control.json',{retireId:old.receipt_id});const drifted=await run(f.root,'compile',f.config);assert.equal(drifted.ok,false);assert.equal(load(f.root).runs[drifted.run_id].status,'completed');assert.equal(core.receipt(f.root,load(f.root),drifted.receipt_id).report.checks.find(check=>check.id==='recovery-stability').result,'failed');
+ put(f.root,'control.json',{});const retry=await run(f.root,'compile',f.config,{supersedes:[drifted.receipt_id]});assert.equal(retry.ok,true,JSON.stringify(retry));assert.equal(core.activeFailures(f.root,load(f.root)).length,0);
+});
+
+test('hardening D03 changed completed-task inputs invalidate milestone and defect consumption',()=>{
+ const f=fixture(),input='production/vision-input.txt',checks=['player','core-loop','scope','risks'];put(f.root,input,'SIMULATED A');
+ const task={id:'vision',stage:'concept',priority:1,status:'ready',owner:'SIMULATED',outcome:'SIMULATED review current inputs',dependencies:[],inputs:[input],allowed_paths:['design'],verification:{kind:'vision',checks},stop_condition:'SIMULATED inputs reviewed'};
+ core.setTasks(f.root,[task],load(f.root).revision);core.setDefects(f.root,[{id:'vision-input-bug',severity:'critical',description:'SIMULATED wrong input interpretation',verification:{kind:'vision',checks:['player']}}],load(f.root).revision);
+ const proof=observation(f,'vision',checks,{context:{task_id:'vision'}});core.finishTask(f.root,'vision',[proof.receipt_id]);
+ put(f.root,input,'SIMULATED B');assert.throws(()=>core.resolveDefect(f.root,'vision-input-bug',proof.receipt_id),/fresh/);assert.equal(core.gateCheck(f.root,'concept').ok,false);
+ put(f.root,input,'SIMULATED A');core.resolveDefect(f.root,'vision-input-bug',proof.receipt_id);assert.equal(core.gateCheck(f.root,'concept').ok,true);
+ fs.unlinkSync(path.join(f.root,input));assert.equal(core.gateCheck(f.root,'concept').ok,false);put(f.root,input,'SIMULATED A');assert.equal(core.gateCheck(f.root,'concept').ok,true);
+ put(f.root,input,'SIMULATED B');core.setTasks(f.root,[...load(f.root).tasks,{...task,id:'vision-followup'}],load(f.root).revision);const followup=observation(f,'vision',checks,{context:{task_id:'vision-followup'}});core.finishTask(f.root,'vision-followup',[followup.receipt_id]);assert.equal(core.gateCheck(f.root,'concept').ok,true);core.approveGate(f.root,'concept',approval);assert.equal(load(f.root).stage,'preproduction');
+});
+
+async function hardeningCompletedFixture(){
+ const f=fixture();enableFullInputs(f);for(const stage of ['concept','preproduction','prototype']){await recordRequired(f,stage);core.approveGate(f.root,stage,{...approval,engineRoot:f.engine});}
+ const built=await run(f.root,'package',f.config);core.selectCandidate(f.root,built.receipt_id);for(const stage of ['vertical-slice','production','alpha','beta']){await recordRequired(f,stage);core.approveGate(f.root,stage,{...approval,engineRoot:f.engine});}
+ await shippingDelivery(f,{format:'directory'});await recordRequired(f,'release-candidate');core.approveGate(f.root,'release-candidate',{...approval,engineRoot:f.engine});await recordRequired(f,'ship-ready');core.approveGate(f.root,'ship-ready',{...approval,engineRoot:f.engine});core.beginLaunch(f.root,{...approval,engineRoot:f.engine});await recordRequired(f,'launch');core.approveGate(f.root,'launch',{...approval,engineRoot:f.engine});assert.equal(load(f.root).stage,'complete');return f;
+}
+
+test('hardening D04 completed releases preserve harmless retries and block replacement until reopening',async()=>{
+ const f=await hardeningCompletedFixture(),original=load(f.root);assert.equal(core.nextAction(f.root,{engineRoot:f.engine}).action,'wait');assert.equal(core.selectCandidate(f.root,original.candidate).unchanged,true);assert.equal(selectDelivery(f.root,original.delivery).unchanged,true);
+ const replacement=createDelivery(f.root,{engineRoot:f.engine,format:'directory'}),before=load(f.root),events=history(f.root);assert.throws(()=>selectDelivery(f.root,replacement.delivery_id),/Reopen/);assert.deepEqual(load(f.root),before);assert.deepEqual(history(f.root),events);
+ const other=await run(f.root,'package',f.config,{configuration:'Shipping'});assert.equal(other.ok,true);const candidateBefore=load(f.root);assert.throws(()=>core.selectCandidate(f.root,other.receipt_id),/Reopen/);assert.deepEqual(load(f.root),candidateBefore);
+ const manifest=deliveryFacts(f.root,load(f.root)),file=path.join(f.root,manifest.source_folder,'Fixture.exe'),bytes=fs.readFileSync(file);fs.appendFileSync(file,'SIMULATED drift');assert.equal(core.nextAction(f.root).action,'repair-release-checks');fs.writeFileSync(file,bytes);
+ core.reopen(f.root,'release-candidate',approval);assert.equal(selectDelivery(f.root,replacement.delivery_id).ok,true);assert.notEqual(core.nextAction(f.root,{engineRoot:f.engine}).action,'wait');
+});
+
+test('hardening D04 authorized retirement reopens completed recovery and legacy invalid completion cannot wait',()=>{
+ const f=fixture(),proof=observation(f,'vision',['player','core-loop','scope','risks']);transaction(f.root,'SIMULATED legacy completion',{},s=>{s.stage='complete';});
+ assert.equal(core.nextAction(f.root).action,'revalidate-earlier-gate');core.retireEvidence(f.root,[proof.receipt_id],approval);assert.equal(load(f.root).stage,'concept');assert.equal(Object.keys(load(f.root).approvals).length,0);assert.notEqual(core.nextAction(f.root).action,'wait');
+});
+
+test('hardening D04 completed signing-policy changes require reopening while exact retries stay harmless',()=>{
+ const f=fixture(),p=plan();p.profile.signing=true;core.updatePlan(f.root,p,{...approval,revision:load(f.root).revision});const policy={entry_point:'Fixture.exe',files:['Fixture.exe'],expected_thumbprints:[thumb],timestamp_required:true};const configured=configureSigning(f.root,policy,approval);
+ transaction(f.root,'SIMULATED terminal policy preflight',{},s=>{s.stage='complete';});assert.equal(configureSigning(f.root,policy,approval).policy_id,configured.policy_id);
+ const before=load(f.root),events=history(f.root);assert.throws(()=>configureSigning(f.root,{...policy,timestamp_required:false},approval),/Reopen/);assert.deepEqual(load(f.root),before);assert.deepEqual(history(f.root),events);
+ core.reopen(f.root,'release-candidate',approval);assert.equal(configureSigning(f.root,{...policy,timestamp_required:false},approval).ok,true);
+});
+
+function hardeningCollector(f,{shell='node',out}={}){
+ const m=deliveryFacts(f.root,load(f.root)),installed=f.installation||(f.installation=installedCopy(f)),manifest=path.join(f.root,load(f.root).deliveries[m.id].path),artifactPath=path.join(f.root,m.artifact??m.directory),source=path.join(f.root,m.source_folder);
+ const args=shell==='node'?[path.resolve('assets/unreal-project-template/tools/unreal/player-inventory.mjs'),'--manifest',manifest,'--artifact',artifactPath,'--install',installed.folder,'--source',source,'--entry-point','Fixture.exe','--environment-id','SIMULATED','--user-data','SIMULATED','--out',out]:['-NoProfile','-NonInteractive',...(shell==='powershell.exe'?['-ExecutionPolicy','Bypass']:[]),'-File',path.resolve('assets/unreal-project-template/tools/unreal/player-inventory.ps1'),'-Manifest',manifest,'-Artifact',artifactPath,'-Install',installed.folder,'-Source',source,'-EntryPoint','Fixture.exe','-EnvironmentId','SIMULATED','-UserData','SIMULATED','-Out',out];
+ return spawnSync(shell==='node'?process.execPath:shell,args,{encoding:'utf8',timeout:30000});
+}
+
+test('hardening D08 portable report output accepts short paths and rejects linked parents',async()=>{
+ const f=fixture();await shippingDelivery(f,{format:'directory'});f.installation=installedCopy(f);const physical=fs.realpathSync.native(f.container);
+ for(const [i,parent]of [f.container,physical].entries()){const output=path.join(parent,'report-'+i+'.json'),result=hardeningCollector(f,{out:output});assert.equal(result.status,0,result.stdout+result.stderr);assert.equal(JSON.parse(fs.readFileSync(output,'utf8')).type,'unreal-installation');assert.notEqual(hardeningCollector(f,{out:output}).status,0);}
+ const alias=path.join(f.container,'ReportAlias');fs.symlinkSync(physical,alias,'junction');try{const output=path.join(alias,'linked-report.json');for(const shell of ['node','pwsh','powershell.exe'])assert.notEqual(hardeningCollector(f,{shell,out:output}).status,0);assert.equal(fs.existsSync(path.join(physical,'linked-report.json')),false);}finally{fs.unlinkSync(alias);}
+});
+
+test('hardening D10 portable collectors refuse alternate streams on supported Windows runtimes',async()=>{
+ const f=fixture();await shippingDelivery(f,{format:'directory'});f.installation=installedCopy(f);const physical=fs.realpathSync.native(f.container),base=put(physical,'inventory.txt','SIMULATED original base');
+ for(const [i,shell]of ['node','pwsh','powershell.exe'].entries()){const output=base+':stream-'+i,result=hardeningCollector(f,{shell,out:output});assert.notEqual(result.status,0,result.stdout+result.stderr);assert.equal(fs.existsSync(output),false);assert.equal(fs.readFileSync(base,'utf8'),'SIMULATED original base');const good=hardeningCollector(f,{shell,out:path.join(physical,'normal-'+i+'.json')});assert.equal(good.status,0,good.stdout+good.stderr);}
+});
+
+test('hardening D12 portable report writes cannot change any inspected payload',async()=>{
+ const f=fixture();await shippingDelivery(f,{format:'directory'});f.installation=installedCopy(f);const m=deliveryFacts(f.root,load(f.root));
+ for(const shell of ['node','pwsh','powershell.exe'])for(const folder of [f.installation.folder,path.join(f.root,m.source_folder),path.join(f.root,m.directory)]){const output=path.join(fs.realpathSync.native(folder),'inventory.json'),result=hardeningCollector(f,{shell,out:output});assert.notEqual(result.status,0,result.stdout+result.stderr);assert.equal(fs.existsSync(output),false);}
+ assert.equal(validateInstallation(f.root,load(f.root),f.installation.installation),true);assert.equal(core.currentCandidate(f.root,load(f.root)).id,m.build_id);
+});
+
+test('hardening D11 Unreal entry points return one structured error for inherited and unknown commands',()=>{
+ const f=fixture();for(const module of ['studio','signing','delivery'])for(const command of ['toString','constructor','__proto__','SIMULATED-unknown']){const result=spawnSync(process.execPath,[path.resolve('assets/unreal-project-template/tools/unreal/'+module+'.mjs'),command,'--project',f.root],{encoding:'utf8'});assert.equal(result.status,1,result.stdout+result.stderr);assert.equal(JSON.parse(result.stdout).ok,false);}
+ const result=spawnSync(process.execPath,[path.resolve('assets/unreal-project-template/tools/unreal/studio.mjs'),'status','--project',f.root],{encoding:'utf8'});assert.equal(result.status,0,result.stdout+result.stderr);assert.equal(JSON.parse(result.stdout).engine,'Unreal');
 });

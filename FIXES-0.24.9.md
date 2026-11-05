@@ -1,0 +1,21 @@
+# Version 0.24.9 — repair batch L
+
+Status: **verified: 49/49 fresh affected cases, 281 unchanged engine results retained after exact identity checks, and 3/3 normal-PATH related cases passed.** Autonomous review/fix cycles continue; actual engine/project rehearsal remains deferred.
+
+## L01 — installation can overwrite an edit made after its preview (P2)
+
+Both installers decided whether to add/update/preserve a file from hashes captured during planning. An editor save after the preview could then be overwritten by the old update decision. A deterministic disposable probe changed `AGENTS.md` immediately after the original preview pipeline; both installers overwrote the edit and reported success. The first redirected interactive-prompt harness timed out before a usable prompt and was inconclusive; it was replaced with the documented deterministic barrier.
+
+The installers retain planned destination identities and recheck the full preview before the first write. They recheck each replacement again around backup/copy, verify source hashes, and check the installation manifest's original fingerprint before replacement. Newly added files use exclusive creation, so a file that appeared after planning is preserved rather than overwritten. A detected change stops installation with a specific instruction to rerun against the current files. Existing update conflict handling then preserves the edit on a normal rerun.
+
+One grouped permanent regression covers both engines: edits to an existing destination, appearance of a new destination, manifest edits, template-source edits, and a destination edit at the copy phase after the full preflight. Preview-time changes leave every other project file/directory unchanged. Copy-phase changes retain the original manifest and destination files; any already-created backup is preserved. Normal reruns preserve the late edits. All operations use disposable copied bundles/projects.
+
+## Validation and compatibility
+
+Focused regression: **1/1 passed** across ten engine/barrier combinations, including successful preservation on reruns. **49/49 fresh cases** pass: all 36 template/session/installer, all 12 Unreal facts, and the version-sensitive Unity installer. **281 unchanged engine cases** (184 Unity and 97 Unreal workflow) retain sealed J/K results only after complete relevant engine tree/test/fixture/skill file-set and hash checks. All 330 cases are accounted for, with no failed/skipped/cancelled cases. **3/3** related normal Windows PATH cases pass with PowerShell 7.6.9; main runtime is Node 24.22.2/PowerShell 7.6.5. All **165 runtime files** stayed unchanged and match final hashes. Static checks pass (319 files, 48 JavaScript, 26 PowerShell, 29 JSON/asmdef, 43 TOML, 13 YAML, 13 skills, 142 imports, 129 local links); seeded state, inventory/version and whitespace pass. Exact evidence is sealed in `.cache/nonstop-review-2026-11-04/batch-L-0.24.9/`; continuation is in [HARDENING-STATUS.md](HARDENING-STATUS.md).
+
+There are 330 cases: 185 Unity, 97 Unreal workflow, 36 template/session/installer and 12 Unreal facts. Changed installer and release-metadata consumers will run freshly; reuse of other engine results requires matching their complete relevant file sets/hashes and is reported separately. Previous K verification remains independently sealed in `.cache/nonstop-review-2026-11-04/batch-K-0.24.8/`.
+
+The initial final-run driver selected all 36 template cases in its negative-filter partition, also running L01 separately. All child suites passed; its count validator flagged the resulting 50 executions against 49 planned distinct cases. The original summary/logs are retained, the corrected summary counts the 49 distinct cases and the extra L01 run separately, and the future driver uses a single complete template partition. No product file changed and no passing suite was repeated to fix this bookkeeping issue.
+
+This adds no engine/game state migration or history rewrite. Installation is still a sequence of backed-up file operations, not a whole-project transaction or permission to edit a live project concurrently. No real engine/game/signer, actual-project installation, publication, spending, external message or Git history action occurred.

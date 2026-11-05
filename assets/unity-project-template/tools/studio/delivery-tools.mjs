@@ -5,13 +5,9 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {read,inside,rootFrom,hash,validateReceipt} from './lib.mjs';
 import {separateInstallation} from './paths.mjs';
+import {payloadFiles} from './payload-files.mjs';
 
-export function inventory(folder){
- if(fs.lstatSync(folder).isSymbolicLink())throw Error('Linked payload root is not allowed');
- const files=[];
- const walk=dir=>{for(const name of fs.readdirSync(dir).sort()){const file=path.join(dir,name);if(fs.lstatSync(file).isSymbolicLink())throw Error('Linked payload is not allowed');if(fs.statSync(file).isDirectory())walk(file);else files.push({path:path.relative(folder,file).replaceAll('\\','/'),sha256:hash(file),size:fs.statSync(file).size});}};
- walk(folder);return files;
-}
+export function inventory(folder){return payloadFiles(folder,hash);}
 function sameFiles(actual,expected){
  const normalize=files=>files.map(f=>[f.path.toLowerCase(),f.sha256]).sort(([a],[b])=>a.localeCompare(b));
  if(JSON.stringify(normalize(actual))!==JSON.stringify(normalize(expected)))throw Error('Payload layout or hashes differ from the recorded candidate');
@@ -46,10 +42,21 @@ export function inspectInstallation(root,{id,install,userData,out='production/ru
  if(!out.startsWith('production/runs/'))throw Error('Inventory output must be under production/runs/');
  const actual=inventory(install);sameFiles(actual,files);
  const inventoryPath=out+'/installed-inventory.json';
- writeNew(inside(root,inventoryPath),{schema_version:1,type:'windows-installation',root:installedRoot,physical_root:installedRoot,candidate_physical_root:candidateRoot,recorded_at:new Date().toISOString(),files:actual});
+ writeNew(inside(root,inventoryPath),{schema_version:1,type:'windows-installation',build_id:id,target:'StandaloneWindows64',source_hash:report.source_hash,root:installedRoot,physical_root:installedRoot,candidate_physical_root:candidateRoot,recorded_at:new Date().toISOString(),files:actual});
  return{ok:true,installation:{root:installedRoot,launched_executable:path.join(installedRoot,path.basename(report.output)),user_data_identity:userData,inventory:inventoryPath},artifacts:[inventoryPath],note:'This inspected files only. It did not launch the game, establish a clean install, or observe scenarios.'};
 }
+export function main(argv){
+ const [command,...args]=argv,o={},allowed={package:['id','format','out'],'inspect-install':['id','install','user-data','out']};
+ if(!Object.hasOwn(allowed,command))throw Error('Use package or inspect-install');
+ for(let i=0;i<args.length;i++){
+  if(!args[i].startsWith('--'))throw Error('Expected --option VALUE');const key=args[i].slice(2);
+  if(key!=='project'&&!allowed[command].includes(key))throw Error('Unknown option for '+command+': '+args[i]);
+  if(Object.hasOwn(o,key))throw Error('Duplicate option: '+key);
+  if(!args[i+1]||args[i+1].startsWith('--'))throw Error('Option needs a value: '+key);o[key]=args[++i];
+ }
+ const root=rootFrom(o.project);return command==='package'?createPackage(root,o):inspectInstallation(root,{...o,userData:o['user-data']});
+}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- try{const [command,...args]=process.argv.slice(2),o={};for(let i=0;i<args.length;i++){if(!args[i].startsWith('--')||!args[i+1])throw Error('Expected --option VALUE');o[args[i].slice(2)]=args[++i];}const root=rootFrom(o.project);const result=command==='package'?createPackage(root,o):command==='inspect-install'?inspectInstallation(root,{...o,userData:o['user-data']}):(()=>{throw Error('Use package or inspect-install');})();console.log(JSON.stringify(result,null,2));}
+ try{console.log(JSON.stringify(main(process.argv.slice(2)),null,2));}
  catch(error){console.log(JSON.stringify({ok:false,errors:[error.message]},null,2));process.exitCode=1;}
 }

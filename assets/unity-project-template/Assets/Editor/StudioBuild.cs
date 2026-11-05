@@ -114,6 +114,9 @@ namespace CodexGameStudio.Editor
         {
             if (string.IsNullOrWhiteSpace(destination) || !Path.IsPathRooted(destination))
                 throw new BuildFailedException("Output needs an absolute project path.");
+            string tail = Regex.Replace(destination, "^[a-zA-Z]:", "");
+            if (tail.Any(character => character == ':' || char.IsControl(character)))
+                throw new BuildFailedException("Output paths cannot contain named streams or control characters.");
             string project = Path.GetFullPath(Path.GetDirectoryName(UnityEngine.Application.dataPath)).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
             string full = Path.GetFullPath(destination);
             string prefix = Path.Combine(project, area) + Path.DirectorySeparatorChar;

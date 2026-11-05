@@ -1,18 +1,44 @@
 #requires -Version 7.2
 $ErrorActionPreference='Stop'
-function Get-StudioRoot([string]$ProjectPath) {
- $root=[IO.Path]::TrimEndingDirectorySeparator((Resolve-Path -LiteralPath $ProjectPath).Path)
+function Get-StudioPhysicalDirectory([string]$Directory) {
+ $full=[IO.Path]::GetFullPath($Directory);$resolved=[IO.Path]::GetPathRoot($full)
+ foreach ($part in $full.Substring($resolved.Length).Split([IO.Path]::DirectorySeparatorChar,[StringSplitOptions]::RemoveEmptyEntries)) {
+  $resolved=Join-Path $resolved $part;$entry=Get-Item -LiteralPath $resolved -Force -ErrorAction Stop
+  if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+   $target=$entry.ResolveLinkTarget($true);if (-not $target) { throw 'Cannot resolve the Editor project directory.' };$resolved=$target.FullName
+  }
+ }
+ return [IO.Path]::TrimEndingDirectorySeparator($resolved)
+}
+function Test-StudioEditorProject([string]$CommandLine,[string]$ProjectRoot) {
+ # A lock plus an unidentifiable running Editor is not proof of a stale lock.
+ if (-not $CommandLine) { return $true }
+ $match=[regex]::Match($CommandLine,'(?i)(?:^|\s)-projectPath(?:\s+|=)(?:"([^"]+)"|''([^'']+)''|(\S+))')
+ if (-not $match.Success) { return $true }
+ $candidate=($match.Groups | Select-Object -Skip 1 | Where-Object {$_.Success} | Select-Object -First 1).Value
+ if (-not [IO.Path]::IsPathRooted($candidate)) { return $true }
+ try {
+  $actual=Get-StudioPhysicalDirectory $candidate
+  return $actual.Equals((Get-StudioPhysicalDirectory $ProjectRoot),[StringComparison]::OrdinalIgnoreCase)
+ } catch { return $true }
+}
+function Get-StudioRoot([string]$ProjectPath,[string]$LeaseOwner='') {
+ $root=[IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath((Resolve-Path -LiteralPath $ProjectPath).Path))
+ $root=Get-StudioPhysicalDirectory $root
  foreach ($rel in @('Assets','Packages/manifest.json','ProjectSettings/ProjectVersion.txt','tools/studio/studio.mjs')) {
   if (-not (Test-Path -LiteralPath (Join-Path $root $rel))) { throw "Missing project dependency: $rel" }
  }
  $lock=Join-Path $root 'Temp/UnityLockfile'
  if (Test-Path -LiteralPath $lock) {
-  $active=if ($IsWindows) { Get-CimInstance Win32_Process -Filter "Name='Unity.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine.ToLowerInvariant().Contains($root.ToLowerInvariant()) } } else { $true }
-  if ($active) { throw 'Project is open in Unity. Use the connected Editor MCP test/build tools, or close the Editor before batch mode. Do not remove its lock file.' }
+  $active=if ($IsWindows) { Get-CimInstance Win32_Process -Filter "Name='Unity.exe'" -ErrorAction Stop | Where-Object { Test-StudioEditorProject $_.CommandLine $root } } else { $true }
+  if ($active) { throw 'Project is open in Unity, or a running Editor project could not be verified. Use the connected Editor MCP test/build tools, or close the Editor before batch mode. Do not remove its lock file.' }
   Write-Warning 'A stale UnityLockfile exists but no Unity process owns this project; leaving the lock untouched and continuing.'
  }
  $writerLock=Join-Path $root 'production/.editor-writer.lock'
- if (Test-Path -LiteralPath $writerLock) { throw 'An Editor writer lease exists. Release it only after confirming no MCP/Editor writer is active before batch tests or builds.' }
+ if (Test-Path -LiteralPath $writerLock) {
+  $writer=Get-Content -Raw -LiteralPath $writerLock | ConvertFrom-Json
+  if (-not $LeaseOwner -or $writer.owner -cne $LeaseOwner) { throw 'An Editor writer lease exists. Release it only after confirming no MCP/Editor writer is active before batch tests or builds.' }
+ } elseif ($LeaseOwner) { throw 'The parent batch writer lease is missing.' }
  return $root
 }
 function Get-StudioNode([string]$NodePath='') {
@@ -23,13 +49,13 @@ function Get-StudioNode([string]$NodePath='') {
 }
 function Get-StudioPath([string]$Root,[string]$Relative) {
  $Root=[IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetFullPath($Root))
- if ([IO.Path]::IsPathRooted($Relative)) { throw 'Use a project-relative output path' }
+ if ([IO.Path]::IsPathRooted($Relative) -or $Relative.Contains(':') -or $Relative -match '[\x00-\x1f]') { throw 'Use a portable project-relative output path; alternate data streams are forbidden' }
  $full=[IO.Path]::GetFullPath((Join-Path $Root $Relative))
  if (-not $full.StartsWith($Root.TrimEnd('\','/')+[IO.Path]::DirectorySeparatorChar,[StringComparison]::OrdinalIgnoreCase)) { throw 'Path escapes project' }
  $cursor=$full
  while ($cursor -ne $Root) {
   $entry=Get-Item -Force -LiteralPath $cursor -ErrorAction SilentlyContinue
-  if ($entry -and ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Linked paths are not supported' }
+  if ($entry -and (($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) -or (-not $entry.PSIsContainer -and $entry.LinkType -eq 'HardLink'))) { throw 'Linked paths, including hardlinks, are not supported' }
   $cursor=Split-Path -Parent $cursor
  }
  return $full

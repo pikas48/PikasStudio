@@ -2,6 +2,12 @@
 
 Receipts establish artifact identity, report structure and source freshness, not the truth of an invented observation. Run the work first. Never fill a passed report with imagined results. Fake binaries and observers exist only in the isolated template regression suite.
 
+The main Windows player must be an x64 executable image. A DLL-marked image cannot serve as that entry point even if its filename ends in `.exe`; companion DLLs remain supported. This structural screen does not establish that the game launches or plays.
+
+Active required quality scenarios may use `when` as an object of known scalar profile fields, for example `{"online":true}` or `{"dimension":"2d"}`. Values must match their profile types and allowed choices. Every condition must match for the scenario to apply; `{}` is unconditional. Unknown/misspelled fields, string values for booleans, invalid choices and unsupported array/compound conditions stop requirement capture and fresh checks instead of silently hiding work. Omit `when` for an unconditional scenario. Deferred `required:false` drafts are not selected requirements; review their conditions before selecting them. Correct malformed current plans without editing immutable earlier approvals or inventing missing observations.
+
+`applies_to` must be a nonempty unique list of supported verification kinds, such as `["player-journey","hardware"]`; typos, empty lists, non-list forms and unsupported targets are errors for selected scenarios. Builds have their own BuildReport contract rather than scenario routing. If provided, `required` must be boolean. An earlier intact snapshot using one exact supported kind string keeps that historical meaning when the current catalog is corrected to its equivalent one-item list; original proof bytes/hashes and target/build/source/timing checks remain intact. Unknown/compound target strings are not guessed or repaired automatically.
+
 ## Registration
 
 Store a JSON report and its logs/results/captures under a fresh `production/runs/<run>/` directory. Use `node tools/studio/studio.mjs snapshot --out production/runs/<run>/source.json` after Unity has imported/compiled the assets (including generated `.meta` files). The source fingerprint covers Assets, Packages and ProjectSettings, without Git. Source changes require a new candidate and execution evidence; old receipts remain historical.
@@ -191,3 +197,30 @@ For an already connected Editor, use its supported CLI/MCP C# execution path wit
 If the chosen live tool cannot pass method arguments, use a scoped C# call to StudioBuild.ExportPackagesToReport(FRESH_ABSOLUTE_RUN_PATH). Unknown paths/metadata remain blockers to resolve; never declare runtime packages non-shipping just to silence the check. On another PC or after Editor/package changes, refresh discovery. Previous hashed ownership metadata/export copies remain valid when name/version/reference/commit, source type, metadata hash and reviewed license still match the actual current facts; a new run path alone is not an ownership change. Changed identity, metadata, rights or damaged proof requires renewed records/review. External code/content changes independently invalidate build freshness even if metadata and license stay unchanged. Old metadata/receipts remain portable history; absolute locations are bounded run facts, not preset template paths. Package export is not license permission or a server-connection handshake.
 
 The C# helper itself rejects linked report/metadata/output destinations, including Windows junctions, even on direct live calls. Reports and metadata are fresh, non-overwriting run files; build outputs stay under Builds. Do not remove links or overwrite existing output to force a run through; choose a safe fresh run destination and preserve originals.
+
+
+## Preparation attempts and current installation checks
+
+The native preparation helper registers a draft `preparation` receipt before launching Unity, then an immutable completed passed/failed receipt with the exact command, logs and completion report. An interrupted draft or latest failed preparation blocks gate readiness and makes `next` request a safe retry. A successful later preparation clears that preparation duty; changed source still requires a fresh build and affected checks. Earlier failed attempts remain recorded. Approved retirement of failed/interrupted preparation requires a new post-recovery preparation.
+
+Fresh installation inventories must identify `build_id`, `target`, `source_hash` and `recorded_at`. Inspection follows the candidate build and precedes the actual player run (two seconds of timestamp rounding slack). Repeat old inspections rather than editing sealed receipts. When the physical installation still exists locally, fresh validation compares its complete live file inventory with the candidate, including changed, added and missing files. An unavailable remote installation remains a retained historical inspection, not a new live check.
+
+Mutable project paths reject symbolic links and multiply hardlinked files. Positive player performance measurements are required; default zero frame time, memory, build size or startup time cannot certify the performance budget.
+
+
+## Version 0.24.1 validation details
+
+`build_size_mb` is the installed player budget in MiB (1,048,576 bytes). Fresh performance checks independently total the candidate's complete retained player files; a smaller reported metric cannot override oversized payload bytes. The main Windows executable must have a valid bounded x64 PE layout, not only MZ magic bytes. This structure check does not prove that it runs.
+
+UTC fields require actual calendar dates as well as syntax and chronology. Impossible day/month/time overflow is rejected, including in reviews, installation/customer times, setup records and exceptions. Project-relative artifact/output paths cannot contain NTFS alternate-stream syntax. Local-package comparisons use physical directory identity so Windows short names are equivalent to their expanded paths. A rejected descriptor boundary returns bounded startup guidance without loading an ancestor's state.
+
+
+## Version 0.24.2 complete player and context checks
+
+Fresh build validation compares the reported player files with the complete actual player directory, including hidden files and hidden directories. Native collection includes those companions. Fresh size validation measures that complete payload in MiB; an incomplete list or a smaller self-reported metric cannot establish compliance. Old reports remain readable historical evidence, while fresh certification needs a complete current inventory.
+
+Package coverage uses consistent physical Windows identities before deciding whether Assets, Packages or ProjectSettings already cover a local package. Equivalent 8.3 and expanded roots therefore produce the same logical source identity. An older build recorded with a path-dependent duplicate source list may require a new build/verification; do not edit its sealed source stamp.
+
+Plugin and installed session hooks use the same bounded Unity summary contract. Saved context remains explicitly unverified and points to validate/next. Invalid, linked or oversized state cannot be written into a new compacted session note; normal labels and previous handoff excerpts have explicit bounds.
+
+Directory and ZIP payloads use ordinary portable Windows names, including empty directory entries. Components cannot end in a dot/space, contain Windows-invalid/control characters, use reserved device names (with or without extensions), or exceed 255 UTF-16 code units. Leading-dot folders, internal spaces, ordinary Unicode and non-device prefixes remain supported. Preserve rejected evidence; produce a corrected payload and repeat affected verification. This component bound does not certify every customer's installation-path length or long-path policy.

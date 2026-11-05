@@ -1,7 +1,8 @@
 import {definitionHash} from './requirements.mjs';
 import {supportRelease} from './delivery.mjs';
 
-export const utc=value=>typeof value==='string'&&/^\d{4}-\d\d-\d\dT.*Z$/.test(value)&&Number.isFinite(Date.parse(value));
+export {validUtc as utc} from './utc.mjs';
+import {validUtc as utc} from './utc.mjs';
 // Two seconds allow rounded clocks, not old observations or post-run relabeling.
 const slack=2000;
 export function validateRun(root,receipt,report,ctx,requireArtifact,fail){

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {validUtc} from './utc.mjs';
 import path from 'node:path';
 import {read,inside,hash,validateReceipt,currentGate,validationPass} from './lib.mjs';
 import {resolvePackage,validatePackageExport} from './package-identity.mjs';
@@ -140,7 +141,7 @@ export function foundationCheck(root,state) {
   const errors=[];
   if(!state.profile.configured)errors.push('Configure and approve the profile');
   const setup=document(root,'production/engine-setup.json',errors);
-  if(!Number.isFinite(Date.parse(setup.checked_at))||setup.editor_version!==state.project.engine_version)errors.push('Run setup-engine for this Unity version before bootstrap');
+  if(!validUtc(setup.checked_at)||setup.editor_version!==state.project.engine_version)errors.push('Run setup-engine for this Unity version before bootstrap');
   try{const actual=fs.readFileSync(inside(root,'ProjectSettings/ProjectVersion.txt'),'utf8').match(/m_EditorVersion:\s*([^\r\n]+)/)?.[1]?.trim();if(!actual||actual!==setup.editor_version||actual!==state.project.engine_version)errors.push('Actual Unity project version changed; rerun setup-engine and reconcile the approved version');}catch(error){errors.push('Cannot inspect actual Unity project version: '+error.message);}
   for(const key of ['cli','pipeline','mcp'])if(!setup[key]?.status||setup[key].status==='unverified'||!setup[key]?.latest_status)errors.push('Missing '+key+' preflight result');
   if(!['cli','mcp','batch'].includes(setup.selected_path)||!populated(setup.user_choice))errors.push('Record the selected safe engine path and user integration choice');

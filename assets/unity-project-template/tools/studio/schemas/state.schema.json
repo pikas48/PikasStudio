@@ -717,6 +717,8 @@
               "null"
             ]
           },
+          "scope_change_hash": {"type":"string","pattern":"^[a-f0-9]{64}$"},
+          "applied_revision": {"type":"integer","minimum":1},
           "defect_definition": {
             "type": "object",
             "additionalProperties": false,

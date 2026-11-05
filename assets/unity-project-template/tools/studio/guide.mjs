@@ -1,4 +1,4 @@
-import {read,inside,evaluateGate,unresolvedFailures,unresolvedStageFailures,stages,stageIndex,requirements,recoveryRechecks,evidenceGate} from './lib.mjs';
+import {read,inside,evaluateGate,unresolvedFailures,unresolvedStageFailures,stages,stageIndex,requirements,recoveryRechecks,evidenceGate,receipts,validateReceipt} from './lib.mjs';
 import {defectCheck,foundationCheck} from './project-checks.mjs';
 import {requirementsCheck} from './requirements.mjs';
 import {packageDiscoveryCheck} from './package-identity.mjs';
@@ -7,6 +7,8 @@ import fs from 'node:fs';
 export function nextAction(root,state,invalid=[]){
  const action=(kind,next,why,inputs,output,verification,stop_condition,extra={})=>({ok:true,stage:state.stage,kind,next,why,owner:'Codex',inputs,output,verification,stop_condition,windows_only:true,beginner_mode:true,...extra});
  if(invalid.length)return action('recovery','Inspect the damaged records and propose a recovery plan.','Do not keep developing on records we cannot trust.',['production/studio-state.json',...invalid],'A recovery plan with affected records and approvals','Run recovery-plan, then validate after approved recovery.','Ask before retiring records or recovering a lock.',{ok:false,errors:invalid});
+ const preparation=receipts(root,state).filter(receipt=>receipt.kind==='preparation').at(-1);
+ if(preparation&&(preparation.status!=='completed'||preparation.result!=='passed'||validateReceipt(root,preparation,{fresh:true}).length))return action('preparation','Inspect the failed or interrupted Unity preparation and repeat it safely.','A previous pass cannot replace the latest unsuccessful import/compile preparation.',[preparation.id,preparation.details.report],'A successful preparation with preserved failed-attempt history','Run tools/unity/prepare-unity.ps1 after confirming the Editor is closed and the writer lease is free.','Stop if another Editor writer is active.');
  if(state.blockers.length)return action('blocker','Resolve the first blocker: '+state.blockers[0],'A blocked dependency comes before more features.',state.blockers,'A verified resolution and updated blocker list','Repeat the relevant check; remove the blocker only after it passes.','Ask if this needs spending, access, a product change, or outside coordination.');
  if(!state.profile.configured)return action('setup','Help you choose the smallest sensible Windows game profile.','We need a clear starting point before writing game code.',['Your game idea','production/profiles/'],'Approved game profile and smallest must-have loop','Configure the profile with your approval; check concept.','Ask for product and scope choices; explain the recommendation in everyday language.',{owner:'Codex with user approval'});
  const discovery=state.stage==='complete'?{ok:true}:packageDiscoveryCheck(root);

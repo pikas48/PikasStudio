@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {fullInputs} from './full-inputs.mjs';
+import {assertWindowsName} from './player-inventory.mjs';
 
 // Facts for the Unreal adapter. These commands never start an engine, run a
 // signer, install software, approve a milestone, or certify a playable game.
@@ -19,7 +20,7 @@ export function boundedPath(root,relative){
  let current=root;
  for(const part of relative.split('/')){
   current=path.join(current,part);
-  try{if(fs.lstatSync(current).isSymbolicLink())throw Error('Linked project paths are forbidden: '+relative);}catch(error){if(!['ENOENT','ENOTDIR'].includes(error.code))throw error;}
+  try{const stat=fs.lstatSync(current);if(stat.isSymbolicLink()||stat.isFile()&&stat.nlink>1)throw Error('Linked project paths are forbidden (including hardlinks): '+relative);}catch(error){if(!['ENOENT','ENOTDIR'].includes(error.code))throw error;}
  }
  return current;
 }
@@ -28,7 +29,8 @@ export function unrealProject(start){
  if(!fs.statSync(current).isDirectory())throw Error('Select the Unreal project directory');
  for(;;){
   const entries=fs.readdirSync(current,{withFileTypes:true});
-  const descriptors=entries.filter(entry=>entry.name.toLowerCase().endsWith('.uproject')&&(entry.isFile()||entry.isSymbolicLink()));
+  const descriptors=entries.filter(entry=>entry.name.toLowerCase().endsWith('.uproject'));
+  if(descriptors.some(entry=>!entry.isFile()||entry.isSymbolicLink()))throw Error('Unsupported linked or nonregular Unreal project descriptor at '+current);
   const unity=['Assets','Packages/manifest.json','ProjectSettings/ProjectVersion.txt'].every(relative=>fs.existsSync(path.join(current,relative)));
   if(descriptors.length||unity){
    if(unity)throw Error(descriptors.length?'Ambiguous Unity/Unreal project; resolve the selected engine first':'Nearest project is Unity, not Unreal');
@@ -63,12 +65,12 @@ export function inspectProject(start,{engineRoot}={}){
  const project=unrealProject(start),config=boundedPath(project.root,'production/unreal-inputs.local.json'),enabled=fs.existsSync(config)&&read(config).enabled===true,externalInputs=extraRoots(project,{allowExternal:enabled});
  return {schema_version:1,type:'unreal-project-facts',project:project.root,descriptor:project.name,descriptor_sha256:fileHash(project.file),engine_association:project.descriptor.EngineAssociation||null,selected_engine:engineFacts(engineRoot),additional_project_inputs:externalInputs,declared_modules:project.descriptor.Modules||[],declared_plugins:project.descriptor.Plugins||[],limitations:['Descriptor declarations are not resolved plugin/SDK or live-Editor discovery.','No engine or MCP was contacted. No stage or release is certified.']};
 }
-function walkFiles(root,relative,files,{pluginSearch=false}={}){
+function walkFiles(root,relative,files,{pluginSearch=false,windowsPayload=false}={}){
  const file=boundedPath(root,relative);if(!fs.existsSync(file))return;
  if(fs.statSync(file).isDirectory()){
   const entries=fs.readdirSync(file,{withFileTypes:true}).sort((a,b)=>order(a.name,b.name));
   const plugin=pluginSearch&&entries.some(entry=>entry.isFile()&&entry.name.toLowerCase().endsWith('.uplugin'));
-  for(const entry of entries){if(plugin&&generated.has(entry.name))continue;walkFiles(root,relative+'/'+entry.name,files,{pluginSearch:pluginSearch&&!plugin});}
+  for(const entry of entries){if(plugin&&generated.has(entry.name))continue;if(windowsPayload)assertWindowsName(entry.name);walkFiles(root,relative+'/'+entry.name,files,{pluginSearch:pluginSearch&&!plugin,windowsPayload});}
  }else if(fs.statSync(file).isFile())files.set(relative,{path:relative,sha256:fileHash(file),size:fs.statSync(file).size});
  else throw Error('Expected a regular project file: '+relative);
 }
@@ -92,7 +94,7 @@ export function compareSource(start,snapshot,{engineRoot}={}){
 export function packageInventory(start,folder){
  const {root}=unrealProject(start);if(typeof folder!=='string'||!folder.startsWith('Builds/'))throw Error('Inventory a bounded package folder under Builds/');
  const absolute=boundedPath(root,folder);if(!fs.statSync(absolute).isDirectory())throw Error('Package folder must exist');
- const files=new Map();walkFiles(root,folder,files);
+ const files=new Map();walkFiles(root,folder,files,{windowsPayload:true});
  return {schema_version:1,type:'unreal-package-inventory',folder,files:[...files.values()].sort((a,b)=>order(a.path,b.path)),recorded_at:new Date().toISOString(),shipping_configuration_verified:false,shipment_ready:false,note:'File inventory only. Verify actual Game/Win64/Shipping identity, separate installation, prerequisites and player behaviour independently.'};
 }
 export function retainReport(start,relative,report){

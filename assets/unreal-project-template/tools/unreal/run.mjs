@@ -3,7 +3,7 @@ import path from 'node:path';
 import {spawn,spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {boundedPath,packageInventory,inspectProject,fileHash} from './project-facts.mjs';
-import {rootOf,readJson,freshJson,prepareParent,claim,release,id,now,transaction,artifact,permission} from './records.mjs';
+import {rootOf,readJson,freshJson,prepareParent,claim,release,id,now,transaction,artifact,permission,digest} from './records.mjs';
 import {need,list,unique} from './contract.mjs';
 import {checkedState,planObservation,recordObservation,closeInterruptedRun,receipt} from './studio-core.mjs';
 import {automationResults,receiptLocation,targetResults,playerFolder} from './engine-results.mjs';
@@ -17,6 +17,10 @@ function validateTool(root,tool) {
   const help=artifact(root,tool.help_artifact);
   return {executable:tool.executable,executable_sha256:fileHash(tool.executable),prefix:tool.prefix.map(file=>({path:file,sha256:fileHash(file)})),help};
 }
+function compileStamp(root,engineRoot,locator,target){
+  const file=receiptLocation(root,engineRoot,locator),stat=fs.statSync(file);
+  return digest({receipt:fileHash(file),mtime:stat.mtimeMs,ctime:stat.ctimeMs,products:targetResults(root,engineRoot,JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')),target).products});
+}
 function killTree(child) {
   if(!child.pid)return;
   if(process.platform==='win32')spawnSync('taskkill.exe',['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore',timeout:10000});
@@ -24,9 +28,10 @@ function killTree(child) {
 }
 async function execute(tool,args,root,folder,timeout,signal,onSpawn) {
   const stdout=folder+'/stdout.log',stderr=folder+'/stderr.log';
-  const out=fs.openSync(prepareParent(root,stdout),'wx'),err=fs.openSync(prepareParent(root,stderr),'wx');
-  let child,timer,abort,timedOut=false,cancelled=false,spawnError=null;
+  let out,err,child,timer,abort,timedOut=false,cancelled=false,spawnError=null;
   try{
+    out=fs.openSync(prepareParent(root,stdout),'wx');
+    err=fs.openSync(prepareParent(root,stderr),'wx');
     if(signal?.aborted)return {exit_code:null,timed_out:false,cancelled:true,error:'Cancelled before launch',stdout,stderr};
     child=spawn(tool.executable,[...tool.prefix,...args],{cwd:root,shell:false,windowsHide:true,detached:process.platform!=='win32',stdio:['ignore',out,err]});
     const completion=new Promise(resolve=>{child.once('error',error=>{spawnError=error.message;resolve(null);});child.once('close',resolve);});
@@ -36,9 +41,9 @@ async function execute(tool,args,root,folder,timeout,signal,onSpawn) {
     const code=await completion;
     return {exit_code:code,timed_out:timedOut,cancelled,error:spawnError,stdout,stderr};
   }catch(error){return {exit_code:null,timed_out:timedOut,cancelled,error:error.message,stdout,stderr};}
-  finally{clearTimeout(timer);signal?.removeEventListener('abort',abort);if(child&&child.exitCode===null&&child.signalCode===null)killTree(child);fs.closeSync(out);fs.closeSync(err);}
+  finally{clearTimeout(timer);if(abort)signal?.removeEventListener('abort',abort);if(child&&child.exitCode===null&&child.signalCode===null)killTree(child);try{if(out!==undefined)fs.closeSync(out);}finally{if(err!==undefined)fs.closeSync(err);}}
 }
-export async function run(start,action,configRelative,{configuration='Development',target='editor',timeoutMs=1800000,signal,supersedes=[],recheckOf=[],retryRuns=[]}={}) {
+export async function run(start,action,configRelative,{configuration='Development',target='editor',timeoutMs=1800000,signal,supersedes=[],recheckOf=[],retryRuns=[],taskId}={}) {
   const root=rootOf(start),state=checkedState(root),config=readJson(root,configRelative);
   need(['compile','automation','package'].includes(action),'Select compile, automation or package');
   unique([...supersedes,...recheckOf],'Failed-attempt IDs');unique(retryRuns,'Interrupted-run IDs');
@@ -72,8 +77,10 @@ export async function run(start,action,configRelative,{configuration='Developmen
   }
   const lease=claim(root,'production/unreal/editor.lock','Managed Unreal '+action+' '+runId);
   try{
-    const planned=planObservation(root,{kind,checks,environment,actor:'Unreal managed runner',context:action==='automation'?{suite:state.plan.tests.map(test=>test.name)}:{target:targetInfo}},{engineRoot});
+    const planned=planObservation(root,{kind,checks,environment,actor:'Unreal managed runner',context:{...(action==='automation'?{suite:state.plan.tests.map(test=>test.name)}:{target:targetInfo}),...(taskId!==undefined?{task_id:taskId}:{})}},{engineRoot});
     const retainedPlan=readJson(root,planned.observation_plan),started=now();
+    let beforeCompile=null;
+    if(action==='compile')try{beforeCompile=compileStamp(root,engineRoot,locator,targetInfo);}catch{}
     const commandPath=folder+'/command.json';freshJson(root,commandPath,{schema_version:1,action,engine,tool:identity,args,project:descriptor,timeout_ms:timeoutMs,started_at:started});
     transaction(root,'start-run',{run_id:runId},state=>{state.runs[runId]={id:runId,action,status:'running',observation_plan:planned.observation_plan,command:artifact(root,commandPath),started_at:started,pid:null};});
     const processResult=await execute(tool,args,root,folder,timeoutMs,signal,pid=>transaction(root,'run-process',{run_id:runId,pid},state=>{state.runs[runId].pid=pid;state.runs[runId].pid_recorded_at=now();}));
@@ -93,6 +100,16 @@ export async function run(start,action,configRelative,{configuration='Developmen
           inventory=packageInventory(root,actualRoot);const relative=folder+'/package.json';freshJson(root,relative,inventory);artifacts.push(relative);details.inventory=relative;details.archive_folder=output;
         }
         Object.assign(details,targetResults(root,engineRoot,readJson(root,retained),targetInfo,inventory));
+        if(action==='compile'){
+          const stamp=compileStamp(root,engineRoot,locator,targetInfo),toolHash=digest(identity);
+          const reused=beforeCompile===stamp;
+          const bound=!reused||Object.keys(state.receipts).some(key=>{
+            if(state.retired[key])return false;const previous=receipt(root,state,key),proof=previous.report.details?.compile_provenance;
+            return previous.kind==='compile'&&previous.result==='passed'&&previous.source_hash===retainedPlan.source_hash&&proof?.stamp===stamp&&proof.tool_hash===toolHash;
+          });
+          need(bound,'Unchanged pre-existing compile products have no successful managed binding to this source/tool/target; rebuild the target before certifying it');
+          details.compile_provenance={stamp,tool_hash:toolHash,reused};
+        }
         actualChecks.push({id:'target-receipt',result:'passed',observation:'Read actual UBT target identity and hashed runtime build products'});
         if(action==='package')actualChecks.push({id:'package-payload',result:'passed',observation:'Inventoried actual archive and matched target executable/library bytes'});
       }
@@ -109,11 +126,11 @@ export function abandonRun(start,runId,options) {
   return closeInterruptedRun(rootOf(start),runId,options);
 }
 export async function main(argv) {
-  const [action,...args]=argv,options={},allowed=new Set(['project','config','configuration','target','timeout-ms','supersedes','recheck-of','retry-runs']);
+  const [action,...args]=argv,options={},allowed=new Set(['project','config','configuration','target','timeout-ms','supersedes','recheck-of','retry-runs','task-id']);
   for(let i=0;i<args.length;i++){const key=args[i].startsWith('--')?args[i].slice(2):null;need(key&&allowed.has(key)&&!(key in options),'Unknown/duplicate run option');need(args[i+1]&&!args[i+1].startsWith('--'),'Run option needs a value');options[key]=args[++i];}
   need(options.config,'Provide the actual project-PC --config file');
   const controller=new AbortController(),cancel=()=>controller.abort();process.once('SIGINT',cancel);process.once('SIGTERM',cancel);
-  try{return await run(options.project||process.cwd(),action,options.config,{configuration:options.configuration,target:options.target,timeoutMs:options['timeout-ms']?Number(options['timeout-ms']):undefined,supersedes:options.supersedes?.split(',')||[],recheckOf:options['recheck-of']?.split(',')||[],retryRuns:options['retry-runs']?.split(',')||[],signal:controller.signal});}
+  try{return await run(options.project||process.cwd(),action,options.config,{configuration:options.configuration,target:options.target,timeoutMs:options['timeout-ms']?Number(options['timeout-ms']):undefined,supersedes:options.supersedes?.split(',')||[],recheckOf:options['recheck-of']?.split(',')||[],retryRuns:options['retry-runs']?.split(',')||[],signal:controller.signal,taskId:options['task-id']});}
   finally{process.removeListener('SIGINT',cancel);process.removeListener('SIGTERM',cancel);}
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){

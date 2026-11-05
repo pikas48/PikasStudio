@@ -37,7 +37,21 @@ if ($method -eq 'CodexGameStudio.Editor.StudioBuild.Prepare') {
 }
 if ($method -ne 'CodexGameStudio.Editor.StudioBuild.Perform') { throw 'Unsupported mock operation' }
 $output=Arg '-studioOutput';[IO.Directory]::CreateDirectory((Split-Path -Parent $output)) | Out-Null
-[IO.File]::WriteAllBytes($output,[Text.Encoding]::UTF8.GetBytes('MZ SIMULATED NOT A REAL PLAYER'))
+# Structural x64 PE fixture only; never a real executable.
+$image=[byte[]]::new(1024)
+[Text.Encoding]::ASCII.GetBytes('MZ').CopyTo($image,0)
+[BitConverter]::GetBytes([int]128).CopyTo($image,60)
+([byte[]]@(80,69,0,0)).CopyTo($image,128)
+[BitConverter]::GetBytes([uint16]0x8664).CopyTo($image,132)
+[BitConverter]::GetBytes([uint16]1).CopyTo($image,134)
+[BitConverter]::GetBytes([uint16]240).CopyTo($image,148)
+[BitConverter]::GetBytes([uint16]2).CopyTo($image,150)
+[BitConverter]::GetBytes([uint16]0x20b).CopyTo($image,152)
+[BitConverter]::GetBytes([int]16).CopyTo($image,260)
+[BitConverter]::GetBytes([int]512).CopyTo($image,408)
+[BitConverter]::GetBytes([int]512).CopyTo($image,412)
+[Text.Encoding]::ASCII.GetBytes('SIMULATED PE SHAPE - NOT A RUNNABLE GAME').CopyTo($image,512)
+[IO.File]::WriteAllBytes($output,$image)
 [IO.File]::WriteAllText((Join-Path (Split-Path -Parent $output) 'UnityPlayer.dll'),'SIMULATED COMPANION')
 $configuration=if ($argsFromCaller -contains '-studioPrototypeScene') {'prototype'} elseif ($argsFromCaller -contains '-studioDevelopment') {'development'} else {'release'}
 @{schema_version=1;type='build';target=(Arg '-studioTarget');source_hash=(Arg '-studioSourceHash');result='Succeeded';errors=0;configuration=$configuration;editor_version=$(if($env:STUDIO_MOCK_WRONG_EDITOR){'6000.SIMULATED-OTHER'}else{'6000.fixture'});scripting_backend=$(if($env:STUDIO_MOCK_WRONG_BACKEND){'IL2CPP'}else{Arg '-studioExpectedBackend'});architecture='x64';build_plan_hash=(Arg '-studioBuildPlanHash');asset_dependencies=@();plugin_dependencies=@();scenes=@('Assets/_Game/Main.unity');output=(Arg '-studioRelativeOutput');build_started_at=[DateTime]::UtcNow.ToString('o');built_at=[DateTime]::UtcNow.ToString('o')} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Arg '-studioReport')

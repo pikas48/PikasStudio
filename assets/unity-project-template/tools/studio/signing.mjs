@@ -62,7 +62,13 @@ function verifyWindowsSignature(file){
 }
 function signatureError(proof,relative,sha256,root,{fresh=true}={}){
  if(proof.schema_version!==1||proof.type!=='windows-authenticode'||proof.relative_path!==relative||proof.file_sha256!==sha256||proof.tool!=='Get-AuthenticodeSignature'||proof.status!=='Valid'||proof.signature_type!=='Authenticode'||! /^[a-f0-9]{40}$/i.test(proof.signer_thumbprint||'')||typeof proof.timestamped!=='boolean'||!utc(proof.checked_at))return 'Missing valid bound Windows Authenticode verification';
- if(fresh&&path.win32.normalize(proof.path||'').toLowerCase()!==path.win32.normalize(inside(root,relative)).toLowerCase())return 'Signature verification inspected a different file';
+ if(fresh){
+  try{
+   if(typeof proof.path!=='string'||!path.isAbsolute(proof.path))return 'Signature verification inspected a different file';
+   const actual=fs.realpathSync.native(proof.path),expected=fs.realpathSync.native(inside(root,relative));
+   if(process.platform==='win32'?actual.toLowerCase()!==expected.toLowerCase():actual!==expected)return 'Signature verification inspected a different file';
+  }catch{return 'Signature verification inspected a different file';}
+ }
  return null;
 }
 function inspectSignature(root,relative,verifier){
@@ -72,7 +78,7 @@ function inspectSignature(root,relative,verifier){
 }
 
 export function prepareSignedCopy(root,{id,out='Builds/signed-'+crypto.randomUUID(),approver,reason,confirm=false}){
- if(!approver?.trim()||!reason?.trim()||!confirm)throw Error('Signing preparation needs approver, reason and explicit user approval; it never grants publication or purchases');
+ if(!approver?.trim()||!reason?.trim()||confirm!==true)throw Error('Signing preparation needs approver, reason and explicit user approval; it never grants publication or purchases');
  return exclusive(root,()=>{
   const {state,receipt,report,prefix,files}=buildFacts(root,id);
   if(!state.profile.signing||report.signing||report.configuration!=='release')throw Error('Select signing in the approved profile and use the original release build');
@@ -154,11 +160,22 @@ export function verifySignedBuild(root,{id,files,supersedes=[]},{verifySignature
  const receipt=newReceipt(root,{kind:'signing',target:build.target,owner:'Windows Authenticode verifier',status:'completed',result:failures.length?'failed':'passed',method:'automated',build_id:id,source_hash:build.source_hash,supersedes:Array.isArray(supersedes)?supersedes:String(supersedes).split(',').filter(Boolean),artifacts:[reportPath,snapshotPath,...signatureReports],inputs:[snapshotPath,'production/evidence/'+id+'.json'],details:{report:reportPath},notes:'Read-only signature verification. This is not a player journey, signing authorization, certificate purchase or publication.'});
  return {ok:!failures.length,receipt_id:receipt.id,errors:failures};
 }
+export function main(argv){
+ const [command='help',...args]=argv,options={},allowed={help:[],prepare:['id','out','approver','reason','confirm-user-approval'],seal:['preparation','files'],verify:['id','files','supersedes']};
+ if(!Object.hasOwn(allowed,command))throw Error('Use prepare, seal or verify');
+ for(let i=0;i<args.length;i++){
+  if(!args[i].startsWith('--'))throw Error('Expected --option: '+args[i]);const key=args[i].slice(2);
+  if(key!=='project'&&!allowed[command].includes(key))throw Error('Unknown option for '+command+': '+args[i]);
+  if(Object.hasOwn(options,key))throw Error('Duplicate option: '+key);
+  if(key==='confirm-user-approval')options[key]=true;
+  else{if(!args[i+1]||args[i+1].startsWith('--'))throw Error('Option needs a value: '+key);options[key]=args[++i];}
+ }
+ if(command==='help')return {commands:['prepare --id BUILD_ID --out Builds/signed-UNIQUE --approver NAME --reason TEXT --confirm-user-approval','seal --preparation production/runs/RUN/prepare.json --files Game.exe[,Library.dll]','verify --id SIGNED_BUILD_ID [--supersedes FAILED_ID[,ID]]'],note:'No signer, certificate installation, purchase or publication is automatic. Signature verification is read-only on Windows.'};
+ const root=rootFrom(options.project);
+ return command==='prepare'?prepareSignedCopy(root,{...options,confirm:options['confirm-user-approval']===true}):command==='seal'?sealSignedCopy(root,options):verifySignedBuild(root,options);
+}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{
-  const [command='help',...args]=process.argv.slice(2),options={};for(let i=0;i<args.length;i++){if(!args[i].startsWith('--'))throw Error('Expected --option');options[args[i].slice(2)]=args[i+1]&&!args[i+1].startsWith('--')?args[++i]:true;}
-  let result;if(command==='help')result={commands:['prepare --id BUILD_ID --out Builds/signed-UNIQUE --approver NAME --reason TEXT --confirm-user-approval','seal --preparation production/runs/RUN/prepare.json --files Game.exe[,Library.dll]','verify --id SIGNED_BUILD_ID [--supersedes FAILED_ID[,ID]]'],note:'No signer, certificate installation, purchase or publication is automatic. Signature verification is read-only on Windows.'};
-  else{const root=rootFrom(options.project);result=command==='prepare'?prepareSignedCopy(root,{...options,confirm:!!options['confirm-user-approval']}):command==='seal'?sealSignedCopy(root,options):command==='verify'?verifySignedBuild(root,options):(()=>{throw Error('Use prepare, seal or verify');})();}
-  console.log(JSON.stringify(result,null,2));if(result.ok===false)process.exitCode=1;
+  const result=main(process.argv.slice(2));console.log(JSON.stringify(result,null,2));if(result.ok===false)process.exitCode=1;
  }catch(error){console.log(JSON.stringify({ok:false,errors:[error.message]}));process.exitCode=1;}
 }

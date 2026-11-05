@@ -9,11 +9,18 @@ param(
  [ValidateRange(1,86400)][int]$TimeoutSeconds=3600,
  [switch]$Development,
  [string]$PrototypeScene='',
- [switch]$Prepared
+ [switch]$Prepared,
+ [string]$LeaseOwner=''
 )
 . "$PSScriptRoot/common.ps1"
-$root=Get-StudioRoot $ProjectPath
-if (-not $Prepared) { $null=& "$PSScriptRoot/prepare-unity.ps1" -ProjectPath $root -UnityPath $UnityPath -NodePath $NodePath -TimeoutSeconds $TimeoutSeconds }
+$root=Get-StudioRoot $ProjectPath $LeaseOwner
+$ownsLease=-not $LeaseOwner
+if ($ownsLease) {
+$LeaseOwner='batch-build-'+[Guid]::NewGuid().ToString('N')
+$null=Invoke-StudioNode $root @('editor-lock','acquire','--owner',$LeaseOwner,'--ttl-seconds','86400') $NodePath
+}
+try {
+if (-not $Prepared) { $null=& "$PSScriptRoot/prepare-unity.ps1" -ProjectPath $root -UnityPath $UnityPath -NodePath $NodePath -TimeoutSeconds $TimeoutSeconds -LeaseOwner $leaseOwner }
 $recipe=Invoke-StudioNode $root @('build-plan','--target',$BuildTarget) $NodePath
 $approvedState=Get-Content -Raw -LiteralPath (Get-StudioPath $root 'production/studio-state.json') | ConvertFrom-Json
 if (-not $PrototypeScene -and $recipe.plan.configuration -ne $(if ($Development) {'development'} else {'release'})) { throw 'Requested build configuration differs from production/build-targets.json. Resolve the plan, not the check.' }
@@ -45,7 +52,7 @@ try {
 $artifacts=@("$run/source.json")
 foreach ($candidate in @($report,$log)) { if (Test-Path -LiteralPath $candidate -PathType Leaf) { $artifacts+=[IO.Path]::GetRelativePath($root,$candidate).Replace('\','/') } }
 # Include Windows companions such as *_Data and UnityPlayer.dll.
-$outputFiles=@(Get-ChildItem -LiteralPath (Split-Path -Parent $output) -File -Recurse)
+$outputFiles=@(Get-ChildItem -LiteralPath (Split-Path -Parent $output) -File -Recurse -Force)
 if (-not $outputFiles.Count) { $failure='No build files were produced' }
 $artifacts+=@($outputFiles | ForEach-Object { [IO.Path]::GetRelativePath($root,$_.FullName).Replace('\','/') })
 $sourceFailure=Get-StudioSourceFailure $root $snapshot.source_hash $run $NodePath
@@ -61,3 +68,7 @@ $spec=@{kind='build';target=$BuildTarget;owner='Unity BuildPipeline';status='com
 $receipt=Write-StudioReceipt $root $spec $run $NodePath
 Write-Output $receipt
 if ($failure) { throw $failure }
+
+} finally {
+ if ($ownsLease) { $null=Invoke-StudioNode $root @('editor-lock','release','--owner',$LeaseOwner) $NodePath }
+}

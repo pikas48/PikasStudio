@@ -1,7 +1,8 @@
 import fs from 'node:fs';
+import {validUtc} from './utc.mjs';
 import {captureSource, compareSource, boundedPath, packageInventory} from './project-facts.mjs';
 import {statePath, evidenceRoot, now, id, clone, digest, rootOf, readJson, freshJson, prepareParent, artifact, verifyArtifacts, load, commit, transaction, withWrite, permission, history} from './records.mjs';
-import {stages, kinds, runtimeKinds, need, text, list, unique, timestamp, validatePlan, validateTasks, validateReport, planHash, scopeHash, definitionHash, minimumAffected, rules} from './contract.mjs';
+import {stages, kinds, runtimeKinds, need, text, list, unique, timestamp, validatePlan, validateTasks, validateReport, planHash, scopeHash, definitionHash, minimumAffected, rules, windowsOS} from './contract.mjs';
 import {validateSignedCandidate} from './signing.mjs';
 import {deliveryFacts} from './delivery.mjs';
 import {domainErrors,coverageInputs,ownershipRequirements} from './release-checks.mjs';
@@ -10,9 +11,13 @@ import {ownerAlive} from './process-owner.mjs';
 // These are independent Unreal records and commands. No Unity module, project,
 // installation or state schema is loaded by this implementation.
 export function checkedState(root) {
+  return checkedRecord(root);
+}
+// A valid replacement plan may repair older semantics, never damaged history.
+function checkedRecord(root,validateCurrentPlan=true) {
   const state = load(root);
   need(state.schema_version===1 && state.engine==='Unreal' && stages.includes(state.stage),'Invalid Unreal state contract');
-  validatePlan(state.plan); need(state.plan_hash===planHash(state.plan)&&state.scope_hash===scopeHash(state.plan),'Unreal plan identity changed'); validateTasks(state.tasks);
+  if(validateCurrentPlan)validatePlan(state.plan); need(state.plan_hash===planHash(state.plan)&&state.scope_hash===scopeHash(state.plan),'Unreal plan identity changed'); validateTasks(state.tasks);
   for(const key of ['receipts','approvals','observations','runs','retired'])need(state[key]&&typeof state[key]==='object'&&!Array.isArray(state[key]),'Invalid '+key+' index');
   if(state.baseline)verifyArtifacts(root,[state.baseline]);
   return state;
@@ -38,7 +43,8 @@ export function initialize(start, plan, options={}) {
   });
 }
 export function updatePlan(root, plan, options) {
-  validatePlan(plan);const previous=checkedState(root),scopeChanged=scopeHash(plan)!==previous.scope_hash,engineChanged=plan.engine_version!==previous.plan.engine_version||plan.profile.project_type!==previous.plan.profile.project_type;
+  validatePlan(plan);const previous=checkedRecord(root,false),scopeChanged=scopeHash(plan)!==previous.scope_hash,engineChanged=plan.engine_version!==previous.plan.engine_version||plan.profile.project_type!==previous.plan.profile.project_type;
+  need(previous.stage!=='complete'||planHash(plan)===previous.plan_hash,'Reopen the completed workflow with approval before changing its governing plan');
   const approval=scopeChanged||engineChanged?permission(options):{actor:'Codex',reason:options.reason||'Routine verification/technical mapping update; approved player scope unchanged'};
   need(Number.isInteger(options.revision),'Reread the current revision before replacing requirements');
   return transaction(root,'update-plan',approval,state=>{
@@ -68,11 +74,38 @@ export function setTasks(root,tasks,expectedRevision) {
     state.tasks=clone(tasks);
   },expectedRevision);
 }
+function taskStamp(root,task){
+ const definition={id:task.id,stage:task.stage,outcome:task.outcome,stop_condition:task.stop_condition,allowed_paths:[...task.allowed_paths].sort(),dependencies:[...task.dependencies].sort(),verification:{kind:task.verification.kind,checks:[...task.verification.checks].sort()}};
+ const inputs=task.inputs.map(label=>{
+  text(label,'Task input');let file;
+  try{file=boundedPath(root,label);}catch(error){if(error.message.includes('Linked'))throw error;return {label,file:null};}
+  return {label,file:fs.existsSync(file)&&fs.statSync(file).isFile()?artifact(root,label):null};
+ }).sort((a,b)=>a.label<b.label?-1:a.label>b.label?1:0);
+ return digest({definition,inputs});
+}
+function verificationFresh(root,state,value){
+ try{
+  const planned=observationPlan(root,value);
+  if(state.revalidation_revision!==undefined&&(!Number.isInteger(planned.created_revision)||planned.created_revision<=state.revalidation_revision))return false;
+  for(const input of planned.verification_inputs||[])verifyArtifacts(root,[input.original]);
+  if(planned.context.task_id!==undefined){const task=state.tasks.find(task=>task.id===planned.context.task_id);if(!task||planned.task_hash!==taskStamp(root,task))return false;}
+  return true;
+ }catch{return false;}
+}
+function taskEvidenceFresh(root,state,value,stamp){
+ try{return observationPlan(root,value).task_hash===stamp&&verificationFresh(root,state,value);}catch{return false;}
+}
 export function planObservation(root,spec,{engineRoot}={}) {
   need(spec&&kinds.includes(spec.kind),'Choose a supported observation kind');list(spec.checks,'Planned checks');unique(spec.checks,'Planned checks');spec.checks.forEach(value=>text(value,'Planned check'));
   text(spec.environment,'Planned environment');text(spec.actor,'Responsible observer');
-  need(!spec.checks.some(check=>['source-stability','requirements-stability','hardware-identity','candidate-stability','evidence-contract','verification-input-stability'].includes(check)),'System verification check IDs are reserved');
+  need(!spec.checks.some(check=>['source-stability','requirements-stability','hardware-identity','candidate-stability','evidence-contract','verification-input-stability','task-stability','recovery-stability'].includes(check)),'System verification check IDs are reserved');
   return transaction(root,'plan-observation',{kind:spec.kind},state=>{
+    let task_hash=null;
+    if(spec.context?.task_id!==undefined){
+      const task=state.tasks.find(value=>value.id===spec.context.task_id);need(task&&task.stage===state.stage&&['ready','working'].includes(task.status),'Observation needs an actionable current-stage task');
+      need(task.dependencies.every(dep=>state.tasks.find(value=>value.id===dep)?.status==='done'),'Task dependencies are unfinished');
+      need(task.verification.kind===spec.kind&&task.verification.checks.some(check=>spec.checks.includes(check)),'Observation kind/checks do not match the selected task');task_hash=taskStamp(root,task);
+    }
     const snapshot=captureSource(root,{engineRoot});
     if(snapshot.engine)need(snapshot.engine.version===state.plan.engine_version,'Selected engine version differs from approved Unreal plan');
     if(!['vision','design','rights'].includes(spec.kind))need(snapshot.engine,'Supply the selected engine root before engine/game/build observations');
@@ -81,7 +114,7 @@ export function planObservation(root,spec,{engineRoot}={}) {
     const source=folder+'/source.json';freshJson(root,source,snapshot);
     const inputPaths=[...new Set([...(spec.kind==='automation'?state.plan.tests.flatMap(test=>test.inputs||[]):[]),...(['save','automation'].includes(spec.kind)?(state.plan.save_contract?.fixtures||[]).map(fixture=>fixture.path):[])])];
     const verificationInputs=inputPaths.map((relative,index)=>{const original=artifact(root,relative),copy=folder+'/inputs/'+index+'.bin';fs.copyFileSync(boundedPath(root,relative),prepareParent(root,copy),fs.constants.COPYFILE_EXCL);const retained=artifact(root,copy);need(retained.sha256===original.sha256,'Verification input changed while being captured');return {original,retained};});
-    const plan={schema_version:1,id:observationId,kind:spec.kind,checks:clone(spec.checks),environment:spec.environment,actor:spec.actor,context:clone(spec.context||{}),build_id:spec.build_id??state.candidate,requirements_hash:state.plan_hash,definition_hash:definitionHash(state.plan,spec.kind),scope_hash:state.scope_hash,source_hash:snapshot.source_hash,source:artifact(root,source),verification_inputs:verificationInputs,defects_hash:defectsHash(state,spec.kind,spec.checks),created_at:now()};
+    const plan={schema_version:1,id:observationId,kind:spec.kind,checks:clone(spec.checks),environment:spec.environment,actor:spec.actor,context:clone(spec.context||{}),task_hash,created_revision:state.revision+1,build_id:spec.build_id??state.candidate,requirements_hash:state.plan_hash,definition_hash:definitionHash(state.plan,spec.kind),scope_hash:state.scope_hash,source_hash:snapshot.source_hash,source:artifact(root,source),verification_inputs:verificationInputs,defects_hash:defectsHash(state,spec.kind,spec.checks),created_at:now()};
     const relative=folder+'/observation-plan.json';freshJson(root,relative,plan);state.observations[observationId]=artifact(root,relative);
     return {ok:true,observation_plan:relative,source_hash:plan.source_hash,requirements_hash:plan.requirements_hash,build_id:plan.build_id,checks:plan.checks};
   });
@@ -104,7 +137,7 @@ function sameContext(before,after) {
 function enforceMeasurements(report,plan) {
   if(!['performance','hardware'].includes(report.kind))return;
   const profile=plan.hardware.find(value=>value.id===report.context.group),observed=report.details?.hardware,metrics=report.details?.measurements;
-  const identity=profile&&observed&&observed.physical_pc===true&&['os','cpu','gpu','memory','resolution','settings','input'].every(key=>observed[key]===profile[key]&&!/^(?:unknown|unverified|tbd|todo|none|not recorded)$/i.test(String(observed[key]).trim()));
+  const identity=profile&&observed&&windowsOS(observed.os)&&observed.physical_pc===true&&['os','cpu','gpu','memory','resolution','settings','input'].every(key=>observed[key]===profile[key]&&!/^(?:unknown|unverified|tbd|todo|none|not recorded)$/i.test(String(observed[key]).trim()));
   report.checks.push({id:'hardware-identity',result:identity?'passed':'failed',observation:identity?'Observed hardware/settings match the selected actual profile':'Actual hardware/settings do not establish the selected profile'});
   const measurements=[['frame-time','frame_time_ms'],['memory','memory_mb'],['loading','loading_seconds']];
   for(const [check,key]of measurements){
@@ -122,6 +155,7 @@ export function activeFailures(root,state) {
 }
 export function recordObservation(root,reportRelative,{engineRoot,managed=false,runId=null,supersedes=[],recheckOf=[],retryRuns=[],retryFailures=[]}={}) {
   const incoming=readJson(root,reportRelative);validateReport(incoming);
+  need(!incoming.checks.some(check=>['source-stability','requirements-stability','hardware-identity','candidate-stability','evidence-contract','verification-input-stability','task-stability','recovery-stability'].includes(check.id)),'System verification check IDs are reserved in incoming reports');
   need(managed||!['compile','build','automation','signing'].includes(incoming.kind),'Use a managed engine/verifier run for automated execution evidence');
   unique(retryRuns,'Interrupted-run IDs');unique(retryFailures,'Failed-attempt IDs');
   return transaction(root,'record-evidence',{kind:incoming.kind},state=>{
@@ -132,6 +166,8 @@ export function recordObservation(root,reportRelative,{engineRoot,managed=false,
     need(planned.checks.every(check=>incoming.checks.some(actual=>actual.id===check)),'Observation omitted a planned check');
     need(digest(incoming.context)===digest(planned.context),'Observed context must match the approved pre-run context');
     const report=clone(incoming);enforceMeasurements(report,state.plan);let sourceOkay=false,sourceProblem='';
+    const recoveryStable=state.revalidation_revision===undefined||Number.isInteger(planned.created_revision)&&planned.created_revision>state.revalidation_revision;
+    report.checks.push({id:'recovery-stability',result:recoveryStable?'passed':'failed',observation:'Compared the actual pre-observation plan revision with the approved recovery boundary'});if(!recoveryStable)report.result='failed';
     try{sourceOkay=compareSource(root,readJson(root,planned.source.path),{engineRoot}).ok;}catch(error){sourceProblem=error.message;}
     const stable=planned.definition_hash===definitionHash(state.plan,report.kind);
     for(const [check,passed,detail]of [['source-stability',sourceOkay,sourceProblem||'Compared actual pre/post project inputs'],['requirements-stability',stable,'Compared actual pre/post requirements']]){
@@ -141,6 +177,7 @@ export function recordObservation(root,reportRelative,{engineRoot,managed=false,
     if(!sourceOkay||!stable)report.result='failed';
     let verificationStable=planned.defects_hash===defectsHash(state,report.kind,planned.checks);try{for(const input of planned.verification_inputs||[])verifyArtifacts(root,[input.original]);}catch{verificationStable=false;}
     report.checks.push({id:'verification-input-stability',result:verificationStable?'passed':'failed',observation:'Compared actual pre/post copied fixtures and relevant defect definitions'});if(!verificationStable)report.result='failed';
+    if(planned.context.task_id!==undefined){let stableTask=false;try{const task=state.tasks.find(value=>value.id===planned.context.task_id);stableTask=!!task&&['ready','working'].includes(task.status)&&task.stage===state.stage&&planned.task_hash===taskStamp(root,task);}catch{}report.checks.push({id:'task-stability',result:stableTask?'passed':'failed',observation:'Compared the actual pre/post task objective, inputs and verification contract'});if(!stableTask)report.result='failed';}
     if(managed){const run=state.runs[runId];need(run&&run.observation_plan===indexed.path&&run.status==='running','Managed evidence needs its actual running attempt');}
     let manifest,candidate;const contextErrors=[];
     if(runtimeKinds.has(report.kind))try{candidate=currentCandidate(root,state);}catch(error){contextErrors.push(error.message);}
@@ -151,6 +188,7 @@ export function recordObservation(root,reportRelative,{engineRoot,managed=false,
     if(contractErrors.length&&report.result==='passed')report.result='blocked';
     const candidateStable=!runtimeKinds.has(report.kind)||planned.build_id===state.candidate;
     report.checks.push({id:'candidate-stability',result:candidateStable?'passed':'failed',observation:'Compared the actual selected candidate before and after the observation'});if(!candidateStable)report.result='failed';
+    validateReport(report);
     const receiptId=id('evidence'),reportPath=evidenceRoot+'/'+receiptId+'.report.json';
     freshJson(root,reportPath,report);
     const originals=report.artifacts.map(relative=>artifact(root,relative));
@@ -195,6 +233,7 @@ export function selectCandidate(root,receiptId) {
     need(value.definition_hash===definitionHash(state.plan,'build'),'Build requirements are stale');
     const target=value.report.details?.target;need(target&&target.platform==='Win64'&&target.type==='Game','Select a Win64 Game package');
     if(state.candidate===receiptId)return {ok:true,unchanged:true};
+    need(state.stage!=='complete','Reopen the completed workflow with approval before replacing its candidate');
     state.candidate=receiptId;state.delivery=null;state.publication=null;for(const stage of ['release-candidate','ship-ready','launch','live'])delete state.approvals[stage];
     return {ok:true,candidate:receiptId,note:'Affected final-candidate approvals and publication permission require fresh review.'};
   });
@@ -216,7 +255,7 @@ function matching(root,state,rule,{sourceHash,source,candidate,manifest,values,s
   return values.filter(value=>{
     if(value.result!=='passed'||value.kind!==rule.kind||value.definition_hash!==definitionHash(state.plan,value.kind))return false;
     if(state.revalidation_revision!==undefined&&value.registered_revision<=state.revalidation_revision)return false;
-    try{for(const input of observationPlan(root,value).verification_inputs||[])verifyArtifacts(root,[input.original]);}catch{return false;}
+    if(!verificationFresh(root,state,value))return false;
     if(['vision','design','foundation','rights'].includes(rule.kind))try{verifyArtifacts(root,value.original_artifacts);}catch{return false;}
     if(rule.group!==undefined&&value.report.context.group!==rule.group)return false;
     if(['prerequisites','install','package','distribution'].includes(rule.kind)&&value.report.context.delivery_id!==state.delivery)return false;
@@ -310,27 +349,39 @@ export function retireEvidence(root,ids,options) {
   return transaction(root,'retire-evidence',{ids,...approval},state=>{
     for(const key of ids){need(state.receipts[key]&&!state.retired[key],'Name active registered evidence exactly');state.retired[key]={...approval,result:'retired-untrusted-not-passed'};if(state.candidate===key)state.candidate=null;}
     state.approvals={};state.publication=null;state.baseline=null;state.revalidation_revision=state.revision+1;
+    if(state.stage==='complete')state.stage='concept';
     return {ok:true,note:'Original evidence retained. Retired damage/failures are not passes. All milestone approvals require revalidation.'};
   });
 }
 export function finishTask(root,taskId,receiptIds,{engineRoot}={}) {
   return transaction(root,'finish-task',{task_id:taskId,receipt_ids:receiptIds},state=>{
     const task=state.tasks.find(task=>task.id===taskId);need(task&&task.stage===state.stage,'Complete a task in the current stage');list(receiptIds,'Task evidence IDs');
+    need(task.status!=='done','Completed task records are immutable; create a follow-up task');
     need(task.dependencies.every(dep=>state.tasks.find(value=>value.id===dep)?.status==='done'),'Task dependencies are unfinished');
-    const values=receiptIds.map(key=>receipt(root,state,key)),current=captureSource(root,{engineRoot});
+    const values=receiptIds.map(key=>receipt(root,state,key)),current=captureSource(root,{engineRoot}),stamp=taskStamp(root,task);
     need(!activeFailures(root,state).some(value=>value.report.context.task_id===task.id),'Task has an unresolved failed check');
-    need(task.verification.checks.every(check=>values.some(value=>value.result==='passed'&&!state.retired[value.id]&&value.source_hash===current.source_hash&&value.kind===task.verification.kind&&value.definition_hash===definitionHash(state.plan,value.kind)&&value.report.context.task_id===task.id&&value.report.checks.some(actual=>actual.id===check&&actual.result==='passed'))),'Task needs its own matching fresh passed verification');
+    need(task.verification.checks.every(check=>values.some(value=>value.result==='passed'&&!state.retired[value.id]&&value.source_hash===current.source_hash&&(!runtimeKinds.has(value.kind)||value.build_id===state.candidate)&&value.kind===task.verification.kind&&value.definition_hash===definitionHash(state.plan,value.kind)&&value.report.context.task_id===task.id&&taskEvidenceFresh(root,state,value,stamp)&&value.report.checks.some(actual=>actual.id===check&&actual.result==='passed'))),'Task needs its own matching fresh passed verification');
     task.status='done';task.evidence=clone(receiptIds);return {ok:true,task_id:taskId};
   });
 }
 export function nextAction(root,options={}) {
-  let state;try{state=checkedState(root);}catch(error){return {ok:false,action:'recover-records',reason:error.message,automatic_repair:false};}
+  let state;try{state=checkedState(root);}catch(error){
+    try{const retained=checkedRecord(root,false);try{validatePlan(retained.plan);}catch(planError){return {ok:false,action:'repair-plan',reason:planError.message,note:'Protected history is intact. Review the actual plan and use update-plan; real scope/hardware changes still need approval. Do not reset history.'};}}catch{}
+    return {ok:false,action:'recover-records',reason:error.message,automatic_repair:false};
+  }
   let failures;try{failures=activeFailures(root,state);}catch(error){return {ok:false,action:'inspect-damaged-evidence',reason:error.message,automatic_retirement:false};}
   if(failures.length)return {ok:false,action:'recheck-failures',failures:failures.map(value=>({id:value.id,kind:value.kind,checks:failedIds(value)}))};
   const defects=(state.defects||[]).filter(defect=>defect.status!=='resolved'&&['blocker','critical','major'].includes(defect.severity)&&!(defect.severity==='major'&&defect.exception?.build_id===state.candidate&&defect.exception.definition_hash===digest(defectDefinition(defect))&&Date.parse(defect.exception.expires_at)>Date.now()));if(defects.length)return {ok:false,action:'fix-or-review-defect',defects:defects.map(defect=>({id:defect.id,severity:defect.severity,description:defect.description}))};
   const pending=Object.values(state.runs).filter(run=>run.status==='running');if(pending.length)return {ok:false,action:'inspect-interrupted-run',runs:pending};
   const interrupted=Object.values(state.runs).filter(run=>run.needs_recheck);if(interrupted.length)return {ok:false,action:'recheck-interrupted-run',runs:interrupted};
-  if(state.stage==='complete')return {ok:true,action:'wait',reason:'Approved work is complete; wait for a new user request'};
+  if(state.stage==='complete'){
+    const required=stages.filter(stage=>!['shipment-ready','complete'].includes(stage)&&(stage!=='live'||state.plan.profile.live_service)),missing=required.find(stage=>!approvalCurrent(state,stage));
+    if(missing)return {ok:false,action:'revalidate-earlier-gate',gate:missing};
+    if(!state.baseline||!state.candidate||!state.delivery||!validPublication(state))return {ok:false,action:'repair-completed-release',reason:'The completed release no longer has its retained finish line, candidate, delivery and authorization'};
+    try{currentCandidate(root,state,{shipping:true});deliveryFacts(root,state);}catch(error){return {ok:false,action:'repair-release-checks',errors:[error.message]};}
+    if(options.engineRoot){const checked=gateCheck(root,state.plan.profile.live_service?'live':'launch',options);if(!checked.ok)return {ok:false,action:'repair-release-checks',errors:checked.errors};}
+    return {ok:true,action:'wait',reason:'Approved work is complete; wait for a new user request'};
+  }
   if(state.stage==='shipment-ready'){const result=gateCheck(root,'ship-ready',options);return result.ok?{ok:true,action:'handover-or-authorized-publication'}:{ok:false,action:'repair-release-checks',errors:result.errors};}
   const current=stages.indexOf(state.stage),missing=stages.slice(0,current).find(stage=>stage!=='shipment-ready'&&!approvalCurrent(state,stage));
   if(missing)return {ok:false,action:'revalidate-earlier-gate',gate:missing};
@@ -361,12 +412,12 @@ export function resolveDefect(root,defectId,evidenceId,{engineRoot}={}){
 }
 function defectRechecked(root,state,defect,value,sourceHash){
   try{
-    const planned=observationPlan(root,value);for(const input of planned.verification_inputs||[])verifyArtifacts(root,[input.original]);
-    return value.result==='passed'&&!state.retired[value.id]&&value.kind===defect.verification.kind&&(!runtimeKinds.has(value.kind)||value.build_id===state.candidate)&&value.source_hash===sourceHash&&planned.defects_hash===defectsHash(state,value.kind,planned.checks)&&defect.verification.checks.every(check=>planned.checks.includes(check)&&value.report.checks.some(actual=>actual.id===check&&actual.result==='passed'));
+    const planned=observationPlan(root,value);if(!verificationFresh(root,state,value))return false;
+    return value.result==='passed'&&!state.retired[value.id]&&value.kind===defect.verification.kind&&value.definition_hash===definitionHash(state.plan,value.kind)&&(!runtimeKinds.has(value.kind)||value.build_id===state.candidate)&&value.source_hash===sourceHash&&planned.defects_hash===defectsHash(state,value.kind,planned.checks)&&defect.verification.checks.every(check=>planned.checks.includes(check)&&value.report.checks.some(actual=>actual.id===check&&actual.result==='passed'));
   }catch{return false;}
 }
 export function acceptDefect(root,defectId,options){
-  const approval=permission(options);text(options.workaround,'Concrete player workaround');need(typeof options.expires==='string'&&Number.isFinite(Date.parse(options.expires))&&Date.parse(options.expires)>Date.now(),'Choose an actual future review/expiry date');
+  const approval=permission(options);text(options.workaround,'Concrete player workaround');need(validUtc(options.expires)&&Date.parse(options.expires)>Date.now(),'Choose an actual future review/expiry date');
   return transaction(root,'accept-defect',{defect_id:defectId,...approval},state=>{const defect=state.defects.find(defect=>defect.id===defectId);need(defect?.severity==='major','Blocker/critical defects cannot be accepted; minor issues remain known issues');need(state.candidate,'Select the actual affected candidate');defect.exception={...approval,workaround:options.workaround,expires_at:options.expires,build_id:state.candidate,definition_hash:digest(defectDefinition(defect))};});
 }
 export function closeInterruptedRun(root,runId,options) {

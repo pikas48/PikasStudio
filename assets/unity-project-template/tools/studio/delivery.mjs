@@ -1,13 +1,15 @@
 import fs from 'node:fs';
+import {validUtc} from './utc.mjs';
 import path from 'node:path';
 import {inspectFile} from './inspect.mjs';
 import {separateInstallation} from './paths.mjs';
+import {payloadFiles} from './payload-files.mjs';
 const safe=relative=>typeof relative==='string'&&!!relative&&!relative.includes('\\')&&!relative.includes(':')&&!relative.startsWith('/')&&!relative.split('/').some(part=>!part||part==='.'||part==='..');
 const absoluteWindows=value=>typeof value==='string'&&/^(?:[a-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)/i.test(value)&&path.win32.isAbsolute(value);
 export function validateDelivery(root,receipt,report,ctx,requireArtifact,fail){
  if(ctx.fresh&&receipt.kind==='distribution-verification'){
   const state=ctx.read(ctx.inside(root,'production/studio-state.json')),delivery=report.delivery;
-  if(!delivery||!state.profile.storefronts.includes(delivery.channel)||['release_id','download_identity'].some(key=>typeof delivery[key]!=='string'||!delivery[key].trim())||!Number.isFinite(Date.parse(delivery.delivered_at)))fail('customer delivery must identify the selected channel, actual release/download and delivery time');
+  if(!delivery||!state.profile.storefronts.includes(delivery.channel)||['release_id','download_identity'].some(key=>typeof delivery[key]!=='string'||!delivery[key].trim())||!validUtc(delivery.delivered_at))fail('customer delivery must identify the selected channel, actual release/download and delivery time');
   if(!requireArtifact(delivery?.receipt))fail('customer delivery needs a hashed download/store receipt, with secrets removed');
   else {
    const downloaded=ctx.read(ctx.inside(root,delivery.receipt));
@@ -38,8 +40,7 @@ export function validateDelivery(root,receipt,report,ctx,requireArtifact,fail){
   else compare(inspectFile('zip',ctx.inside(root,manifest.artifact),ctx.hash(ctx.inside(root,manifest.artifact))).files,'actual archive');
  }else{
   if(report.tested_artifact!==report.package_manifest)fail('directory delivery must identify its hashed manifest');
-  const deliveryRoot=ctx.inside(root,manifest.directory),actual=[];
-  const walk=folder=>{for(const name of fs.readdirSync(folder)){const file=path.join(folder,name);if(fs.lstatSync(file).isSymbolicLink())throw Error('Linked delivery file');if(fs.statSync(file).isDirectory())walk(file);else actual.push({path:path.relative(deliveryRoot,file).replaceAll('\\','/'),sha256:ctx.hash(file)});}};walk(deliveryRoot);compare(actual,'actual directory');
+  compare(payloadFiles(ctx.inside(root,manifest.directory),ctx.hash),'actual directory');
  }
  const installation=report.installation;
  if(!installation||!absoluteWindows(installation.root)||!absoluteWindows(installation.launched_executable)||typeof installation.user_data_identity!=='string'||!installation.user_data_identity.trim()){fail('record actual absolute Windows installation/executable paths and isolated user data');return;}
@@ -51,8 +52,11 @@ export function validateDelivery(root,receipt,report,ctx,requireArtifact,fail){
  if(path.win32.normalize(installation.launched_executable).toLowerCase()!==path.win32.join(installedRoot,exeRelative).toLowerCase())fail('launched executable does not preserve installed candidate layout');
  if(!requireArtifact(installation.inventory))return;
  const inventory=ctx.read(ctx.inside(root,installation.inventory));
+ if(ctx.fresh&&(inventory.build_id!==receipt.build_id||inventory.target!==receipt.target||inventory.source_hash!==receipt.source_hash))fail('Installation inventory must identify the exact inspected build/target/source');
  if(inventory.schema_version!==1||inventory.type!=='windows-installation'||path.win32.normalize(inventory.root||'').replace(/[\\/]+$/,'').toLowerCase()!==installedRoot)fail('installed inventory identity differs');
  if(ctx.fresh){
+  const inspected=Date.parse(inventory.recorded_at),started=Date.parse(report.started_at),observed=Date.parse(report.observed_at),builtAt=Date.parse(built.built_at||build.recorded_at);
+  if(!validUtc(inventory.recorded_at)||inspected>observed+2000||inspected>started+2000||inspected+2000<builtAt||inspected>Date.parse(receipt.recorded_at)+2000)fail('Installation inspection time must cover the actual player observation and candidate');
   if(!absoluteWindows(inventory.physical_root)||!absoluteWindows(inventory.candidate_physical_root))fail('Repeat installation inspection to retain both physical directory identities');
   else {
    const normalize=value=>path.win32.normalize(value).replace(/[\\/]+$/,'').toLowerCase();
@@ -64,6 +68,7 @@ export function validateDelivery(root,receipt,report,ctx,requireArtifact,fail){
    if(process.platform==='win32'&&fs.existsSync(installation.root)){
     const actual=separateInstallation(ctx.inside(root,path.posix.dirname(built.output)),installation.root);
     if(normalize(actual.installedRoot)!==physicalRoot)fail('installation physical directory changed; repeat inspection');
+    compare(payloadFiles(actual.installedRoot,ctx.hash),'current installed inventory');
    }
   }
  }

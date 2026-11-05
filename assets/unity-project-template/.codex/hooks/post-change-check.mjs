@@ -14,7 +14,7 @@ const stateFile = inside(cwd, 'production/studio-state.json');
 const warnings = [];
 if (fs.existsSync(stateFile)) {
   try {
-    const state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    const state = JSON.parse(fs.readFileSync(stateFile, 'utf8').replace(/^\uFEFF/, ''));
     if (state.schema_version !== 3) warnings.push('studio-state.json has an unsupported schema version; run the documented migration');
     if (!Array.isArray(state.evidence) || !Array.isArray(state.decisions)) warnings.push('studio-state.json is missing evidence or decisions arrays');
   } catch (error) {

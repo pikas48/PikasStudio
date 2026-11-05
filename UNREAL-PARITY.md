@@ -1,6 +1,6 @@
-# Unreal workflow implementation status — 0.24.0
+# Unreal workflow implementation status — 0.24.24
 
-Updated 2026-10-28. Unity and Unreal are independent engine choices in the same
+Updated 2026-11-05. Unity and Unreal are independent engine choices in the same
 template. Equivalent goals do not mean sharing game state, requiring both
 engines, or importing Unity tools into an Unreal game.
 

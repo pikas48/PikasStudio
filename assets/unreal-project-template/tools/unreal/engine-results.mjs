@@ -51,7 +51,7 @@ export function targetResults(root,engineRoot,raw,expected,inventory=null) {
   const runtime=raw.BuildProducts.filter(product=>['Executable','DynamicLibrary'].includes(product.Type));
   need(runtime.some(product=>product.Type==='Executable'),'Target receipt contains no executable');
   const products=runtime.map(product=>{
-    const file=productFile(root,engineRoot,product.Path);need(fs.statSync(file).isFile(),'Missing actual build product');assertWin64(file);
+    const file=productFile(root,engineRoot,product.Path);need(fs.statSync(file).isFile(),'Missing actual build product');assertWin64(file,{executable:product.Type==='Executable'});
     const sha256=fileHash(file),name=path.basename(file).toLowerCase();
     const extension=path.extname(file).toLowerCase(),staged=inventory?.files.filter(entry=>path.posix.extname(entry.path).toLowerCase()===extension&&entry.sha256===sha256)||[];
     if(inventory)need(staged.length,'Actual target runtime product is absent or changed in the package: '+name);

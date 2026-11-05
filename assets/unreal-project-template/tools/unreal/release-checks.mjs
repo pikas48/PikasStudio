@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import {readJson,digest} from './records.mjs';
-import {need,text,list,timestamp} from './contract.mjs';
+import {need,text,list,timestamp,windowsOS} from './contract.mjs';
 import {deliveryFacts,validateInstallation} from './delivery.mjs';
 
 const under=(file,prefix)=>file===prefix||file.startsWith(prefix.endsWith('/')?prefix:prefix+'/');
@@ -9,6 +9,8 @@ export function ownershipRequirements(snapshot){
   const pluginPrefixes=new Set();
   for(const file of snapshot.files)if(!file.path.startsWith('@')&&file.path.toLowerCase().endsWith('.uplugin'))pluginPrefixes.add(file.path.slice(0,file.path.lastIndexOf('/')+1));
   for(const prefix of pluginPrefixes)groups.push({id:'project-plugin-'+prefix.replace(/[^a-zA-Z0-9]/g,'-').toLowerCase(),kind:'project-plugin',paths:[prefix]});
+  const uncovered=snapshot.files.filter(file=>!groups.some(group=>group.paths.some(prefix=>under(file.path,prefix))));
+  if(uncovered.length)groups.push({id:'project-additional',kind:'additional-project-input',paths:uncovered.map(file=>file.path)});
   return groups.map(group=>{
     const files=snapshot.files.filter(file=>group.paths.some(prefix=>under(file.path,prefix))),hash=crypto.createHash('sha256');
     for(const file of files)hash.update(file.path+'\0'+file.sha256+'\n');
@@ -37,7 +39,7 @@ export function domainErrors(root,state,value,{source,candidate,manifest}={}){
     need(provided.size===details.coverage.length,'Duplicate acceptance coverage');
     for(const actual of report.checks.filter(item=>wanted.some(entry=>entry.id===item.id))){
       const expected=wanted.find(entry=>entry.id===actual.id),entry=provided.get(actual.id);list(entry?.files,'Covered actual source files for '+actual.id);
-      need(entry.files.every(file=>expected.files.some(input=>input.path===file.path&&input.sha256===file.sha256)),'Acceptance proof is not bound to its declared actual source paths');
+      need(entry.files.length===expected.files.length&&new Set(entry.files.map(file=>file.path)).size===entry.files.length&&entry.files.every(file=>expected.files.some(input=>input.path===file.path&&input.sha256===file.sha256)),'Acceptance proof is not bound to its declared actual source paths');
     }
   });
   if(report.kind==='rights')check(()=>{
@@ -65,7 +67,7 @@ export function domainErrors(root,state,value,{source,candidate,manifest}={}){
   });
   if(report.kind==='prerequisites')check(()=>{
     const baseline=details.baseline;need(report.environment==='CleanWindows'&&baseline?.architecture==='x64'&&baseline.engine_installed===false&&baseline.development_tools_installed===false&&Array.isArray(baseline.preexisting_non_os_prerequisites)&&baseline.preexisting_non_os_prerequisites.length===0,'Approved clean Windows baseline is not established');
-    text(baseline.id,'Clean Windows baseline ID');text(baseline.os,'Observed Windows version');need(baseline.id===details.environment_id,'Clean baseline and actual tested environment differ');
+    text(baseline.id,'Clean Windows baseline ID');text(baseline.os,'Observed Windows version');need(windowsOS(baseline.os),'Clean baseline must identify Windows');need(baseline.id===details.environment_id,'Clean baseline and actual tested environment differ');
     list(details.runtime_components,'Actual runtime requirements',{empty:true});list(details.before,'Observed runtime versions before',{empty:true});list(details.after,'Observed runtime versions after',{empty:true});
     list(details.delivery_steps,'Actual prerequisite delivery actions');includesProof(report,details.logs);
     for(const component of details.runtime_components){text(component.id,'Runtime component');text(component.source,'Actual runtime source');text(component.version,'Actual runtime version');need(details.after.some(actual=>actual.id===component.id&&actual.available===true&&typeof actual.version==='string'&&actual.version.trim()),'Required runtime is not observed after delivery: '+component.id);}
@@ -80,7 +82,7 @@ export function domainErrors(root,state,value,{source,candidate,manifest}={}){
   if(report.kind==='package')check(()=>{
     need(manifest&&report.context.delivery_id===manifest.id&&details.product_name===state.plan.project_name,'Package review must identify the actual selected product/delivery');
     need(details.runtime_audit?.unapproved_services_absent===true&&details.runtime_audit?.credentials_absent===true&&details.runtime_audit?.private_debug_data_absent===true,'Actual runtime/development-tool exposure audit is incomplete');
-    need(!manifest.files.some(file=>file.path.split('/').some(part=>['.codex','.agents'].includes(part))||file.path.endsWith('/unreal-studio-state.json')||file.path==='unreal-studio-state.json'),'Private studio configuration/state was included in the player');
+    need(!manifest.files.some(file=>{const parts=file.path.toLowerCase().split('/');return parts.some(part=>['.codex','.agents'].includes(part))||parts.at(-1)==='unreal-studio-state.json';}),'Private studio configuration/state was included in the player');
     need(digest(details.maps)===digest(state.plan.target.maps)&&digest(details.cultures)===digest(state.plan.target.cultures),'Actual cooked map/culture review does not match the recipe');
     list(details.credits_locations,'Actual delivered credits/notices');list(details.known_issues,'Known issues',{empty:true});text(details.support,'Actual support/handover');text(details.rollback,'Known-good update/rollback plan');includesProof(report,details.proofs);
     for(const defect of state.defects||[])if(defect.status!=='resolved')need(details.known_issues.some(entry=>entry.id===defect.id&&typeof entry.workaround==='string'&&entry.workaround.trim()),'Known issue/workaround is missing from release review: '+defect.id);

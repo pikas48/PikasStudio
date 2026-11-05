@@ -1,3 +1,135 @@
+# Version 0.24.24 — autonomous review batch AA — 2026-11-05
+
+Verified: AA01 closes opened log handles and records honest failed attempts when stdout/stderr creation fails before process launch. The before-probe left a real stdout handle open and an unstarted attempt running; repaired consumers pass 3/3, including both log failures, cancellation-signal cleanup and successful ordinary retries preserving failed evidence. Final 155/155 fresh full relevant and 8/8 normal-PATH cases pass. Exact relevant identity/runtime checks retain 194 other unchanged Unity passes from fresh Y, accounting for all 349 cases. All 165 runtime hashes match; static/state/version/inventory/whitespace pass. See [FIXES-0.24.24.md](FIXES-0.24.24.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.23 — autonomous review batch Z — 2026-11-05
+
+Verified: Z01 refuses commas in Unreal Automation names before initialization, updates or managed process launch. The actual mock-process before-probe retained the documented command-list delimiter; its exact coverage still failed honestly. Three focused consumers pass, preserving safe names, earlier approvals/history and routine repair of intact older plans. Final 154/154 fresh full relevant and 7/7 normal-PATH cases pass. Exact relevant identity/runtime checks retain 194 other unchanged Unity passes from fresh Y, accounting for all 348 cases. All 165 runtime hashes match; static/state/version/inventory/whitespace pass. See [FIXES-0.24.23.md](FIXES-0.24.23.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.22 — autonomous review batch Y — 2026-11-05
+
+Verified: Y01 prevents empty Markdown list/check-box structure and known standalone placeholders from satisfying feature acceptance. The before-probe passed actual slice approval with only an empty checkbox; repaired current/history/format consumer focus passes 4/4. Valid criteria retain their normalized representation, approval history is preserved and early drafting stays supported. Final 247/247 fresh full relevant and 6/6 normal-PATH cases pass. Exact relevant identity/runtime checks retain 100 independent Unreal passes from complete fresh T, accounting for all 347 cases. All 165 runtime hashes match; static/state/version/inventory/whitespace pass. See [FIXES-0.24.22.md](FIXES-0.24.22.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.21 — autonomous review batch X — 2026-11-05
+
+Verified: X01/X02/X03 resolve selected project directories across both installers, Unity state writers/hooks/batch roots and read-only CLI/integration discovery. Native stable-alias controls established installation/lease failures and false disconnected status; the original retarget hypothesis did not establish a wrong-project write. The installer six-combination matrix and six expanded workflow checks pass, preserving customization, skills, other projects, locks and engine boundaries. Initial installer-only results are separately superseded; final refined 246/246 fresh full relevant and 11/11 normal-PATH cases pass. Exact relevant identity/runtime checks retain 100 independent Unreal passes from complete fresh T, accounting for all 346 cases. All 165 runtime hashes match; static/state/version/inventory/whitespace pass. See [FIXES-0.24.21.md](FIXES-0.24.21.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.20 — autonomous review batch W — 2026-11-04
+
+Verified: W01/W02 validate active quality-scenario condition names/types/allowed values, target-list routing and selection flags before malformed data can silently omit required work. Valid matching/inactive/empty conditions, deferred drafts and intact earlier singleton-target comparisons remain supported. Four expanded W/V/U focused consumer cases and two after-probes pass. Initial condition-only evidence remains separately superseded; final refined 243/243 fresh full relevant and 8/8 normal-PATH cases pass. Exact relevant source-set/hash/runtime checks retain 100 independent Unreal passes, accounting for all 343 cases. All 165 runtime hashes match; static/state/inventory/version/whitespace pass. See [FIXES-0.24.20.md](FIXES-0.24.20.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.19 — autonomous review batch V — 2026-11-04
+
+Verified: V01 treats scenario check-target lists as membership sets for saved definitions and intact earlier comparisons. Reordering alone preserves approval and existing verification; actual coverage/meaning changes still stop. Three focused cases pass; final 242/242 fresh full relevant and 7/7 normal-PATH related cases pass. Exact relevant source-set/hash/runtime checks retain 100 independent Unreal passes, accounting for all 342 cases. All 165 runtime hashes match; static/state/inventory/version/whitespace pass. See [FIXES-0.24.19.md](FIXES-0.24.19.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.18 — autonomous review batch U — 2026-11-04
+
+Verified: U01 removes PC-language-dependent sorting from portable Unity source/verification/ownership tables. Intact earlier table order is compared without rewriting approval or snapshot history; actual file, definition, rights and ordered-step changes still fail. Expanded focused cases pass 2/2 and after-probe 1/1. Final 241/241 fresh full relevant and 6/6 normal-PATH related cases pass; exact relevant source-set/hash/runtime checks retain 100 unchanged independent Unreal passes, accounting for all 341 cases. All 165 runtime hashes match; static/state/version/inventory/whitespace pass. See [FIXES-0.24.18.md](FIXES-0.24.18.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.17 — autonomous review batch T — 2026-11-04
+
+Verified: T01 distinguishes executable-role images from companion DLLs in both engines' PE checks. Invalid main/executable products no longer pass or become candidates; actual DLL companions remain supported and failed attempts remain history. Complete fresh 339/339 and 7/7 normal-PATH related cases pass. All 165 runtime hashes match; static/state/inventory/version checks pass. No reused T cases. See [FIXES-0.24.17.md](FIXES-0.24.17.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.16 — autonomous review batch S — 2026-11-04
+
+Verified: S01 stages both installers' installation history before replacing the live manifest, preserving intact baselines after caught write errors and refusing late manifest edits. 52/52 fresh full relevant and 7/7 normal-PATH related cases pass; exact identity/runtime checks retain 285 unchanged engine passes, accounting for all 337 cases. All 165 runtime hashes match; static/state/inventory/version checks pass. See [FIXES-0.24.16.md](FIXES-0.24.16.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.15 — autonomous review batch R — 2026-11-04
+
+Verified: R01 makes both installers reject source files omitted from the complete selected-engine/skills inventory before normal or preview writes. Copy plans reuse the validated source set, excluding late unlisted additions; a deliberately refreshed inventory still admits legitimate added files, and independent engine bundles remain supported. Final refined 51/51 fresh and 6/6 normal-PATH related cases pass; exact identity/runtime checks retain 285 unchanged engine passes, accounting for all 336 cases. All 165 runtime hashes match; static/state/inventory/version checks pass. See [FIXES-0.24.15.md](FIXES-0.24.15.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.14 — autonomous review batch Q — 2026-11-04
+
+Verified: Q01 makes Unity writer cleanup verify its still-open lease identity before deleting the pathname, preserving replacements and reporting ownership loss. An actual state-update regression confirms committed progress remains visible, and ordinary work succeeds after the simulated new owner releases its lease. 236/236 fresh full relevant and 7/7 normal-PATH related cases pass; exact identity/runtime checks retain 99 independent Unreal passes, accounting for all 335 cases. All 165 runtime hashes match; static/state/inventory/version checks pass. See [FIXES-0.24.14.md](FIXES-0.24.14.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.13 — autonomous review batch P — 2026-11-04
+
+Verified: P01 explicitly decodes the standalone Unreal collector's manifest as UTF-8 so ordinary Unicode names work consistently in PowerShell 7 and built-in Windows PowerShell 5.1. Actual collector roundtrips cover Unicode paths/JSON fields, BOM/no-BOM input, mismatch refusal and restored success. 149/149 fresh affected and 6/6 normal-PATH collector cases pass; exact identity checks retain 185 unchanged Unity passes, accounting for all 334 cases. All 165 runtime hashes match; static/state/inventory/version checks pass. See [FIXES-0.24.13.md](FIXES-0.24.13.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.12 — autonomous review batch O — 2026-11-04
+
+Verified: O01/O02 enforce ordinary portable Windows names in both engines' directory/ZIP payloads and later consumers, including standalone collectors and ignored empty ZIP directories. Native probes confirmed alias-byte mismatches and extraction failures. Fresh complete 333/333 and 6/6 normal-PATH related cases pass; all 165 runtime identities match and static/state/inventory/version checks pass. Initial fixture/assertion corrections are documented. See [FIXES-0.24.12.md](FIXES-0.24.12.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.11 — autonomous review batch N — 2026-11-04
+
+Verified: N01 aligns the advisory Unity post-change parser with the common reader's UTF-8 byte-order-mark support. Marked/plain valid states produce no false warning; malformed JSON and unsupported schemas still warn, with no state writes. Four disposable smoke controls, 52/52 fresh affected cases and 2/2 normal-PATH hook cases pass. Exact identity checks retain 279 unchanged engine passes, accounting for all 331 cases. All 165 runtime hashes match and static/state/inventory/version checks pass. See [FIXES-0.24.11.md](FIXES-0.24.11.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.10 — autonomous review batch M — 2026-11-04
+
+Verified: M01 makes the plugin session hook direct missing Unreal caches with retained history to recovery instead of stale Markdown/onboarding. The hook remains read-only, and approved simulated exact-head recovery restores normal summaries without changing the original event. 50/50 fresh affected cases and 8/8 normal-PATH hook checks pass; 281 unchanged engine passes are retained after exact file-set/hash checks, accounting for 331 cases. All 165 runtime identities match and static/state/inventory/version checks pass. See [FIXES-0.24.10.md](FIXES-0.24.10.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.9 — autonomous review batch L — 2026-11-04
+
+Verified: L01 protects both installers against source/destination/manifest changes after the preview and rechecks replacements during the copy phase. Newly added files use exclusive creation; a normal rerun preserves late edits. 49/49 fresh affected cases and 3/3 normal-PATH related checks pass; 281 unchanged engine results are retained after exact file-set/hash checks, accounting for all 330 cases. All 165 runtime identities match; static/state/inventory/version checks pass. See [FIXES-0.24.9.md](FIXES-0.24.9.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.8 — autonomous review batch K — 2026-11-04
+
+Verified: K01 makes the known-private-path check in Unreal Windows packages independent of capitalization, preserving manifest spelling and allowing similar harmless names. 145/145 fresh cases and 6/6 normal-PATH related checks pass; 184 unchanged Unity cases reuse verified J results after exact file-set/hash checks. All 329 cases are accounted for, 164 runtime identities match, and static/state/inventory/version checks pass. See [FIXES-0.24.8.md](FIXES-0.24.8.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.7 — autonomous review batch J — 2026-11-04
+
+Verified: J01 rejects unsupported imported plan field names before writes and permits safe correction of intact older plans without rewriting history. J02 fixes ordinary own-field updates whose names also exist on JavaScript's Object prototype. 328/328 full-suite and 5/5 normal-PATH related checks pass; 164 runtime identities match and static/state/inventory/version checks pass. See [FIXES-0.24.7.md](FIXES-0.24.7.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; actual project testing remains deferred.
+
+# Version 0.24.6 — autonomous review batch I — 2026-11-04
+
+Verified: I01 cleans up still-owned uncommitted fresh records after caught write/sync errors, preserving readable history and safe initialization/retry. Committed journal events survive later cache replacement errors for approved exact-head recovery. 326/326 full-suite and 5/5 normal-PATH related checks pass; all 164 runtime identities match and static/state/inventory/version checks pass. See [FIXES-0.24.6.md](FIXES-0.24.6.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue; real-project testing remains deferred.
+
+# Version 0.24.5 — autonomous review batch H — 2026-11-04
+
+Verified: H01 rejects contradictory or explicitly negated Windows OS labels in hardware/prerequisite evidence. Older intact Unreal plan records can be corrected through the existing approved, revision-checked update path without resetting history. 325/325 full-suite and 6/6 normal-PATH related cases pass; all 164 runtime identities match and static/state/inventory/version checks pass. See [FIXES-0.24.5.md](FIXES-0.24.5.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Review/fix cycles continue automatically; actual-project testing remains deferred.
+
+# Version 0.24.4 — autonomous review batch G — 2026-11-03
+
+Verified: G01 prevents stale legacy migration from replacing newer Unity progress. G02 records process birth identity for Unreal signing-parent operations and supports safe recovery of their older records after PID reuse. **323/323** full-suite and **5/5** normal-PATH related cases pass; all 164 runtime identities match and static/state/inventory/version checks pass. See [FIXES-0.24.4.md](FIXES-0.24.4.md), [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Reviews continue automatically after this batch; actual-project testing remains deferred.
+
+# Version 0.24.3 — continuous review repairs — 2026-11-03
+
+F01 repairs unextractable ZIP file/directory conflicts, nonempty directories and trailing-dot aliases. F02 closes hardlink isolation gaps in Unreal's inventories/portable collectors and Unity's later delivery validation. Four permanent regressions cover actual consumers, valid extraction and all three Windows collector runtimes. **321/321** full-suite and **7/7** normal-PATH related cases pass. All 164 runtime identities match; static/state/inventory/version/whitespace checks pass. Two subsequent broad reviews found no further confirmed material offline defect. Actual-project testing remains deferred. See [FIXES-0.24.3.md](FIXES-0.24.3.md), [the detailed review](REVIEW-CYCLES-0.24.3.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). Local uncommitted changes; no actual engine/game/signer or publication was run.
+
+# Version 0.24.2 — continuous hardening — 2026-11-03
+
+Verified repairs address D01–D11 from review round 4, related collector output isolation D12, package-link guard E01 and direct C# output guard E02. **317/317** full-suite cases and **20/20** normal-Windows-PATH affected cases pass; static/state/inventory/version/integrity checks pass. Two subsequent broad reviews found no new material offline defect. Version **0.24.2 is ready for actual-project rehearsal**. See [FIXES-0.24.2.md](FIXES-0.24.2.md), [the readiness review](REVIEW-READINESS-0.24.2.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md). No actual engine/game/signer or publication was run. These remain local uncommitted changes.
+
+# Version 0.24.1 — third-review repairs — 2026-11-03
+
+Addresses all 14 findings C01–C14 from the third review. Adds exact stored-record bounds, task-bound managed operations and fresh task proof, actual Unity player-size enforcement, full versioned bundle inventories, completed-plan reopening rules, consistent signed launchers and post-verification payload stability. Also fixes physical local-package identity, Unity PE screening, calendar dates, hook recovery and alternate-stream paths.
+
+The plugin, README, capability matrix and inventory are updated to **0.24.1**. All **298/298** regression cases pass, including 20 new permanent cases. Those 20 also pass through the normal Windows PATH with PowerShell 7.6.9. Syntax/configuration/import/link, starter-state, inventory/version and whitespace checks pass. See [FIXES-0.24.1.md](FIXES-0.24.1.md) for details and compatibility.
+
+These are local, uncommitted changes. Real-engine/signing/delivery rehearsal remains deferred; no publication or game installation is implied.
+
+# Broad-review follow-up repairs — 2026-11-02
+
+All 23 additional findings B01–B23 are addressed locally. The full regression suite passes **278/278** cases, including 28 new permanent cases; those 28 also pass through the normal Windows PATH with PowerShell 7.6.9. Static syntax/configuration/import/link checks pass. The previous local repairs remain included.
+
+The repair batch covers live installation freshness, preparation failure history and owned writer leases, hardlink and installer preflight guards, portable delivery provenance, compile output reuse, complete file/rights coverage, exact scope grants, current-candidate task/defect evidence, immutable completion, Windows facts, PE validation, strict schemas and bounded summaries. Existing operating guidance describes the stricter fresh-proof requirements.
+
+See [BROAD-FIXES.md](BROAD-FIXES.md) for per-finding changes, validation and compatibility details. [BROAD-REVIEW.md](BROAD-REVIEW.md) retains the original counterexamples. Nothing was committed, pushed, published, signed or installed into a real game; real-engine rehearsal remains deferred.
+
+# Unreleased local fixes — 2026-11-02
+
+- Normalize Windows shortened paths in both installers and Unity project/CLI
+  checks. Match signature proofs to physical files in both engine workflows.
+- Add Unity source/project overlap, source-link and mixed-engine preflights.
+  Preserve the existing update/conflict and destination protections.
+- Validate Unity studio/signing/delivery command options before writes, require
+  boolean confirmation flags and preserve the historical strict defect check.
+- Match active Unity Editor projects by their actual project argument and
+  physical directory, including shortened names and junctions. An unknown
+  Editor project or failed process inspection cannot certify a stale lock.
+- Supply engine-specific project ignore defaults without excluding authored
+  Unreal Build resources or prebuilt plugin binaries. Clarify terminal prerequisites.
+- Add regressions for the newly demonstrated failures. Full findings, validation
+  results and remaining engine-rehearsal limits are in [REVIEW.md](REVIEW.md).
+
+These are local, uncommitted changes to 0.24.0. No release, game installation,
+engine run, signing or publication is implied.
+
+Final verification: **250/250 fixture checks passed**, zero failed/skipped,
+plus 31 checks through the ordinary Windows PATH and 14 ignore-pattern checks.
+All script/configuration/skill parsing, internal imports, relative links and
+the seeded Unity state passed validation. Real-engine rehearsal remains deferred.
+
 # Version 0.24.0 — Independent Unreal workflow — 2026-10-28
 
 Continues the Unreal implementation begun in 0.23. Unity and Unreal remain

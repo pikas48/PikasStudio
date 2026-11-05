@@ -6,7 +6,7 @@ import {boundedPath,captureSource} from './project-facts.mjs';
 import {rootOf,readJson,freshJson,prepareParent,id,now,artifact,verifyArtifacts,transaction} from './records.mjs';
 import {need,definitionHash} from './contract.mjs';
 import {checkedState,currentCandidate} from './studio-core.mjs';
-import {inventory,sameFiles,separateRoots,inspectLocal} from './player-inventory.mjs';
+import {inventory,sameFiles,separateRoots,inspectLocal,overlap} from './player-inventory.mjs';
 
 const script=path.join(path.dirname(fileURLToPath(import.meta.url)),'archive.ps1');
 function archive(action,file,{source,maxBytes}={}){
@@ -16,6 +16,7 @@ function archive(action,file,{source,maxBytes}={}){
 }
 export function deliveryFacts(root,state,deliveryId=state.delivery){
   const indexed=state.deliveries?.[deliveryId];need(indexed,'Select an actual retained delivery');verifyArtifacts(root,[indexed]);const manifest=readJson(root,indexed.path);
+  if(state.plan.profile.signing)need(manifest.entry_point===currentCandidate(root,state,{shipping:true}).report.details.entry_point,'Delivery must retain the approved signed launch entry point');
   need(manifest.build_id===state.candidate&&manifest.definition_hash===definitionHash(state.plan,'build'),'Delivery belongs to another candidate/requirements');
   const source=boundedPath(root,manifest.source_folder),current=inventory(source);sameFiles(current,manifest.files);
   if(manifest.format==='zip'){
@@ -35,7 +36,7 @@ export function createDelivery(start,{engineRoot,format='zip',out}={}){
   prepareParent(root,relative);fs.mkdirSync(destination,{recursive:false});
   // Compare real filesystem roots, including ancestor aliases.
   separateRoots(source,destination);
-  const files=inventory(source),manifest={schema_version:1,type:'unreal-delivery',id:deliveryId,build_id:candidate.id,requirements_hash:state.plan_hash,definition_hash:candidate.definition_hash,source_hash:snapshot.source_hash,source_folder:packageInventory.folder,format,files,created_at:now()};
+  const files=inventory(source),manifest={schema_version:1,type:'unreal-delivery',id:deliveryId,build_id:candidate.id,requirements_hash:state.plan_hash,definition_hash:candidate.definition_hash,source_hash:snapshot.source_hash,source_folder:packageInventory.folder,candidate_physical_root:fs.realpathSync.native(source),delivery_physical_root:fs.realpathSync.native(destination),format,files,...(state.plan.profile.signing?{entry_point:candidate.report.details.entry_point}:{}),created_at:now()};
   if(format==='zip'){manifest.artifact=relative+'/Game.zip';archive('create',boundedPath(root,manifest.artifact),{source});manifest.artifact_sha256=artifact(root,manifest.artifact).sha256;const expanded=archive('inspect',boundedPath(root,manifest.artifact),{maxBytes:files.reduce((sum,file)=>sum+file.size,0)});sameFiles(expanded.files,files);}
   else{manifest.directory=relative+'/player';fs.cpSync(source,boundedPath(root,manifest.directory),{recursive:true,errorOnExist:true,force:false});sameFiles(inventory(boundedPath(root,manifest.directory)),files);}
   sameFiles(inventory(source),files);need(captureSource(root,{engineRoot}).source_hash===snapshot.source_hash,'Source changed while delivery was prepared');
@@ -46,17 +47,22 @@ export function createDelivery(start,{engineRoot,format='zip',out}={}){
 export function selectDelivery(start,deliveryId){
   const root=rootOf(start);
   return transaction(root,'select-delivery',{delivery_id:deliveryId},state=>{
-    deliveryFacts(root,state,deliveryId);if(state.delivery===deliveryId)return {ok:true,unchanged:true};state.delivery=deliveryId;state.publication=null;for(const gate of ['ship-ready','launch','live'])delete state.approvals[gate];return {ok:true,delivery_id:deliveryId};
+    deliveryFacts(root,state,deliveryId);if(state.delivery===deliveryId)return {ok:true,unchanged:true};need(state.stage!=='complete','Reopen the completed workflow with approval before replacing its delivery');state.delivery=deliveryId;state.publication=null;for(const gate of ['ship-ready','launch','live'])delete state.approvals[gate];return {ok:true,delivery_id:deliveryId};
   });
 }
 export function inspectInstallation(start,{install,source,entryPoint,environmentId,userData}={}){
   const root=rootOf(start),state=checkedState(root),manifest=deliveryFacts(root,state);
   const raw=inspectLocal({manifest,artifact:boundedPath(root,manifest.artifact??manifest.directory),install,source:source||boundedPath(root,manifest.source_folder),entryPoint,environmentId,userData});
+  validateInstallation(root,state,raw,manifest);
   const relative='production/runs/'+id('installation')+'/inventory.json';freshJson(root,relative,raw);return {ok:true,inventory:relative,installation:raw,note:raw.note};
 }
 export function validateInstallation(root,state,value,verifiedManifest){
-  const manifest=verifiedManifest||deliveryFacts(root,state);need(value&&value.type==='unreal-installation'&&value.delivery_id===manifest.id&&value.build_id===manifest.build_id&&value.artifact_sha256===(manifest.artifact_sha256??null),'Installation inventory belongs to another exact delivery');sameFiles(value.files,manifest.files);
+  const manifest=verifiedManifest||deliveryFacts(root,state);
+  if(state.plan.profile.signing){const entry=currentCandidate(root,state,{shipping:true}).report.details.entry_point;need(entry&&manifest.entry_point===entry&&value?.entry_point===entry,'Installation must launch the approved signed entry point');}
+  need(value&&value.type==='unreal-installation'&&value.delivery_id===manifest.id&&value.build_id===manifest.build_id&&value.artifact_sha256===(manifest.artifact_sha256??null),'Installation inventory belongs to another exact delivery');sameFiles(value.files,manifest.files);need(Array.isArray(value.source_files),'Repeat standalone inspection to retain the actual source payload identity');sameFiles(value.source_files,manifest.files);
   need(typeof value.physical_root==='string'&&path.isAbsolute(value.physical_root)&&typeof value.candidate_physical_root==='string'&&path.isAbsolute(value.candidate_physical_root),'Actual captured physical installation/source roots are required');
+  need(manifest.candidate_physical_root&&manifest.delivery_physical_root,'Repackage to retain source/delivery provenance');
+  need(![manifest.candidate_physical_root,manifest.delivery_physical_root].some(source=>overlap(source,value.physical_root)),'Installation overlaps the captured candidate/delivery source');
   const contains=(root,file)=>{const relative=path.relative(root,file);return !relative||relative!=='..'&&!relative.startsWith('..'+path.sep)&&!path.isAbsolute(relative);};
   need(!contains(value.physical_root,value.candidate_physical_root)&&!contains(value.candidate_physical_root,value.physical_root),'Captured installation overlaps its source');
   if(fs.existsSync(value.physical_root))need(fs.realpathSync.native(value.physical_root)===value.physical_root,'Current installation alias differs from captured physical root');
@@ -67,7 +73,7 @@ export function validateInstallation(root,state,value,verifiedManifest){
   return true;
 }
 export function main(argv){
-  const [command,...args]=argv,options={},allowed={package:['engine-root','format','out'],select:['id'],'inspect-install':['install','source','entry-point','environment-id','user-data']};need(command in allowed,'Use package, select or inspect-install');
+  const [command,...args]=argv,options={},allowed={package:['engine-root','format','out'],select:['id'],'inspect-install':['install','source','entry-point','environment-id','user-data']};need(Object.hasOwn(allowed,command),'Use package, select or inspect-install');
   for(let i=0;i<args.length;i++){const key=args[i].startsWith('--')?args[i].slice(2):null;need(key&&(key==='project'||allowed[command].includes(key))&&!(key in options)&&args[i+1]&&!args[i+1].startsWith('--'),'Use distinct --option VALUE arguments');options[key]=args[++i];}
   const root=rootOf(options.project||process.cwd());
   if(command==='package')return createDelivery(root,{engineRoot:options['engine-root'],format:options.format,out:options.out});

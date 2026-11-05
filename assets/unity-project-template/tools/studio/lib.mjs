@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {validUtc} from './utc.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -41,7 +42,7 @@ export function schemaErrors(value,schema,at='$',errors=[]){
  if(type==='string'){
   if(schema.minLength&&!value.trim())errors.push(at+': empty');
   if(schema.pattern&&!new RegExp(schema.pattern).test(value))errors.push(at+': invalid format');
-  if(schema.format==='date-time'&&(!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(value)||!Number.isFinite(Date.parse(value))))errors.push(at+': invalid UTC timestamp');
+  if(schema.format==='date-time'&&!validUtc(value))errors.push(at+': invalid UTC timestamp');
  }
  if(type==='number'&&(!Number.isFinite(value)||schema.minimum!==undefined&&value<schema.minimum))errors.push(at+': invalid number');
  if(type==='array'){
@@ -50,9 +51,9 @@ export function schemaErrors(value,schema,at='$',errors=[]){
   value.forEach((v,i)=>schemaErrors(v,schema.items||{},at+'['+i+']',errors));
  }
  if(type==='object'){
-  for(const key of schema.required||[])if(!(key in value))errors.push(at+'.'+key+': required');
+  for(const key of schema.required||[])if(!Object.hasOwn(value,key))errors.push(at+'.'+key+': required');
   for(const [key,v]of Object.entries(value)){
-   const child=schema.properties?.[key];
+   const child=schema.properties&&Object.hasOwn(schema.properties,key)?schema.properties[key]:null;
    if(child)schemaErrors(v,child,at+'.'+key,errors);
    else if(schema.additionalProperties===false)errors.push(at+'.'+key+': unknown field');
    else if(typeof schema.additionalProperties==='object')schemaErrors(v,schema.additionalProperties,at+'.'+key,errors);
@@ -109,13 +110,13 @@ export function unresolvedStageFailures(root,state,gate,{fresh=true,currentSourc
  const kinds=new Set(stages.slice(0,stageIndex(gate)+1).flatMap(stage=>requirements(state,stage))),all=receipts(root,state);
  return all.filter(failed=>failed.target==='project'&&kinds.has(stageKind(failed.kind))&&failed.status==='completed'&&['failed','blocked'].includes(failed.result)&&(!fresh||!failed.source_hash||failed.source_hash===(currentSource||sourceIdentity(root)))&&!all.some(recheck=>recheck.supersedes?.includes(failed.id)&&recheck.result==='passed'&&validateReceipt(root,recheck,{fresh,currentSource}).length===0)&&!(failed.kind==='prototype-playtest'&&prototypeResolved(root,state,failed,{fresh})));
 }
-export function evidenceGate(state,kind){return stages.find(gate=>requirements(state,gate).includes(stageKind(kind)));}
+export function evidenceGate(state,kind){if(kind==='preparation')return currentGate(state);return stages.find(gate=>requirements(state,gate).includes(stageKind(kind)));}
 export function recoveryRechecks(root,state,gate=state.stage){
  gate=currentGate(state,gate);
  const all=receipts(root,state),kinds=new Set(stages.slice(0,stageIndex(gate)+1).flatMap(stage=>requirements(state,stage)));
  return state.decisions.filter(decision=>{
   if(decision.kind!=='reopen'||!decision.criterion?.startsWith('recheck:')||stageIndex(decision.gate)>stageIndex(gate))return false;
-  const kind=decision.criterion.slice(8);if(!kinds.has(stageKind(kind)))return false;
+  const kind=decision.criterion.slice(8);if(!kinds.has(stageKind(kind))&&kind!=='preparation')return false;
   return !all.some(receipt=>{
    if(!coversKind(receipt.kind,kind)||receipt.target!==decision.scope||receipt.status!=='completed'||receipt.result!=='passed'||Date.parse(receipt.recorded_at)<Date.parse(decision.recorded_at)||receipt.target!=='project'&&receipt.build_id!==state.candidate_builds[receipt.target]||validateReceipt(root,receipt,{fresh:true}).length)return false;
    try{const report=read(inside(root,receipt.details.report)),started=report.started_at||report.reviewed_at||report.build_started_at;return Number.isFinite(Date.parse(started))&&Date.parse(started)+2000>=Date.parse(decision.recorded_at);}catch{return false;}
@@ -177,6 +178,8 @@ function evaluateGateInner(root,state,gate,{fresh=true,selected=null,historical=
  const currentSource=fresh?sourceIdentity(root):null;
  if(!historical&&state.blockers.length)errors.push('Resolve blockers before gate approval');
  if(!historical){
+  const preparation=receipts(root,state).filter(receipt=>receipt.kind==='preparation').at(-1);
+  if(preparation&&(preparation.status!=='completed'||preparation.result!=='passed'||validateReceipt(root,preparation,{fresh:true}).length))check('preparation',{errors:['Latest Unity preparation is incomplete or failed; preserve the attempt and run preparation successfully before approval']});
   if(!state.profile.configured)errors.push('Configure profile before gate approval');
   if(!state.scope.must_have.length)errors.push('Define the smallest must-have player loop before gate approval');
   if(gate==='preproduction')check('foundation',foundationCheck(root,state));
@@ -223,10 +226,20 @@ function evaluateGateInner(root,state,gate,{fresh=true,selected=null,historical=
  return{errors,evidence:[...used],requirements:requirements(state,gate),missing,issues};
 }
 export function exclusive(root,action){
- const lock=inside(root,'production/.studio-write.lock');let fd;
+ const lock=inside(root,'production/.studio-write.lock');let fd,failure;
  const guard=inside(root,'production/.studio-recovery.lock');
  try{if(fs.existsSync(guard))throw Error('Writer recovery is in progress');fd=fs.openSync(lock,'wx');if(fs.existsSync(guard))throw Error('Writer recovery is in progress');fs.writeFileSync(fd,JSON.stringify({pid:process.pid,at:new Date().toISOString()}));return action();}
- finally{if(fd!==undefined){fs.closeSync(fd);fs.unlinkSync(lock);}}
+ catch(error){failure=error;throw error;}
+ finally{if(fd!==undefined){
+  try{
+   const owned=fs.fstatSync(fd,{bigint:true});let current;
+   try{current=fs.lstatSync(inside(root,'production/.studio-write.lock'),{bigint:true});}
+   catch(error){if(['ENOENT','ENOTDIR'].includes(error.code))throw Error('Studio writer lock disappeared; inspect the latest state before retrying',{cause:failure||error});throw error;}
+   // Release only the file this writer opened, never a replacement lease.
+   if(current.isSymbolicLink()||!current.isFile()||current.dev!==owned.dev||current.ino!==owned.ino)throw Error('Studio writer lock changed ownership; inspect the latest state before retrying',{cause:failure});
+   fs.unlinkSync(lock);
+  }finally{fs.closeSync(fd);}
+ }}
 }
 export function atomic(file,value){
  const tmp=file+'.'+crypto.randomUUID()+'.tmp';fs.mkdirSync(path.dirname(file),{recursive:true});

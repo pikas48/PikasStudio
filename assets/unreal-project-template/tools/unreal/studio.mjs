@@ -23,7 +23,7 @@ const flags=new Set(['confirm-user-approval','adopt']);
 export function main(argv) {
   const [command='help',...args]=argv;
   if(command==='help')return {commands:Object.keys(allowed),entry:'tools/unreal/studio.mjs',engine:'Unreal',note:'Unreal-only records; no Unity dependency. See docs/unreal-governance.md. Approval flags record real user authorization, not authentication. Actual engine/player/human evidence remains required.'};
-  need(command in allowed,'Unknown Unreal studio command');const options={};
+  need(Object.hasOwn(allowed,command),'Unknown Unreal studio command');const options={};
   for(let i=0;i<args.length;i++){
     const key=args[i].startsWith('--')?args[i].slice(2):null;need(key&&(key==='project'||allowed[command].includes(key)),'Unknown option for '+command+': '+args[i]);need(!(key in options),'Duplicate option '+key);
     if(flags.has(key))options[key]=true;else{need(args[i+1]&&!args[i+1].startsWith('--'),'Option needs a value: '+key);options[key]=args[++i];}
@@ -67,5 +67,5 @@ export function main(argv) {
   }
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  try{const result=main(process.argv.slice(2));console.log(JSON.stringify(result,null,2));if(result.ok===false)process.exitCode=1;}catch(error){console.log(JSON.stringify({ok:false,errors:[error.message],shipment_ready:false},null,2));process.exitCode=1;}
+  try{const result=main(process.argv.slice(2));need(result&&typeof result==='object','Command did not return a structured result');console.log(JSON.stringify(result,null,2));if(result.ok===false)process.exitCode=1;}catch(error){console.log(JSON.stringify({ok:false,errors:[error.message],shipment_ready:false},null,2));process.exitCode=1;}
 }

@@ -1,0 +1,24 @@
+# Unity generates these locally. Keep Assets, Packages and ProjectSettings.
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Bb]uild/
+/[Bb]uilds/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+/.vs/
+/*.csproj
+/*.sln
+/*.slnx
+/*.suo
+/*.user
+
+# Keep studio instructions, approvals and evidence; exclude local secrets.
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+Desktop.ini

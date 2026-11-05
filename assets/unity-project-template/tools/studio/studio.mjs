@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {validUtc} from './utc.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
@@ -12,12 +13,41 @@ import {publicationIdentity} from './delivery.mjs';
 import {resolvePackage,validatePackageExport} from './package-identity.mjs';
 import {prototypeDispositionErrors} from './experiments.mjs';
 import {captureOwnership} from './ownership.mjs';
+import {ownerAlive} from './process-owner.mjs';
 
 const readOnlyCommands=new Set(['validate','doctor','next','recovery-plan','gate-check','ready-check','trace-check','asset-check','content-check','defect-check','foundation-check','verify','requirements-check','verification-inputs','build-plan','package-identity','ownership-proof']);
+const approvalOptions=['approver','reason','confirm-user-approval'];
+const commandOptions={
+ help:[],validate:[],doctor:[],next:[],'recovery-plan':[],
+ 'gate-check':['gate'],'ready-check':[],'trace-check':['strict'],'asset-check':['strict'],'content-check':['strict'],'defect-check':['gate','strict'],'foundation-check':[],verify:['skip-unity'],
+ 'resolve-prototype':['ids','review','outcome',...approvalOptions],
+ 'recover-requirements':['retire-ids',...approvalOptions],'recover-write-lock':['reason','confirm-user-approval'],
+ 'retire-evidence':['ids','id',...approvalOptions],'select-channels':['channels',...approvalOptions],
+ 'configure-profile':['file','project-name','engine-version','confirm-user-approval'],
+ 'record-decision':['kind','gate','reason','approver','criterion','risk','scope','review-at','file'],
+ waive:['gate','criterion','scope','review-at','risk',...approvalOptions],reopen:['gate','risk',...approvalOptions],
+ 'editor-lock':['action','owner','ttl-seconds','confirm-stale','confirm-release'],advance:['gate',...approvalOptions],'begin-launch':approvalOptions,
+ receipt:['spec'],'update-state':['file','revision','scope-decision'],snapshot:['out'],candidate:['target','id'],
+ 'requirements-check':[],'approve-requirements':approvalOptions,'requirements-snapshot':['kind','report','out'],'verification-inputs':['snapshot','report'],
+ 'build-plan':['target'],'import-package-export':['report'],'package-identity':['id','license-file'],'ownership-proof':['file'],'ownership-snapshot':['id','out'],
+ handoff:['task','file'],migrate:['confirm']
+};
+const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
+const scopeChangeHash=(before,after)=>definitionHash(canonical({before:{scope:before.scope,budgets:before.budgets},after:{scope:after.scope,budgets:after.budgets}}));
+const booleanOptions=new Set(['confirm-user-approval','confirm','confirm-stale','confirm-release','strict','skip-unity']);
 export function main(argv){return readOnlyCommands.has(argv[0])?validationPass(()=>mainInner(argv)):mainInner(argv);}
 function mainInner(argv){
  const [command='help',...rest]=argv,options={};
- for(let i=0;i<rest.length;i++){if(command==='editor-lock'&&i===0&&!rest[i].startsWith('--')){options.action=rest[i];continue;}if(!rest[i].startsWith('--'))throw Error('Expected --option: '+rest[i]);const key=rest[i].slice(2);options[key]=rest[i+1]&&!rest[i+1].startsWith('--')?rest[++i]:true;}
+ if(!Object.hasOwn(commandOptions,command))throw Error('Unknown Unity studio command: '+command);
+ for(let i=0;i<rest.length;i++){
+  if(command==='editor-lock'&&i===0&&!rest[i].startsWith('--')){options.action=rest[i];continue;}
+  if(!rest[i].startsWith('--'))throw Error('Expected --option: '+rest[i]);
+  const key=rest[i].slice(2);
+  if(key!=='project'&&!commandOptions[command].includes(key))throw Error('Unknown option for '+command+': '+rest[i]);
+  if(Object.hasOwn(options,key))throw Error('Duplicate option: '+key);
+  if(booleanOptions.has(key))options[key]=true;
+  else{if(!rest[i+1]||rest[i+1].startsWith('--'))throw Error('Option needs a value: '+key);options[key]=rest[++i];}
+ }
  if(command==='help')return {commands:[
   'validate','doctor','next','recovery-plan',
   'resolve-prototype --ids FAILED_ID --review RECEIPT_ID --outcome pivot|discard --approver NAME --reason TEXT --confirm-user-approval',
@@ -26,7 +56,7 @@ function mainInner(argv){
   'retire-evidence --ids ID_A,ID_B --approver NAME --reason TEXT --confirm-user-approval',
   'select-channels --channels direct,steam --approver NAME --reason TEXT --confirm-user-approval',
   'configure-profile --file profile.json --project-name NAME --engine-version VERSION --confirm-user-approval',
-  'record-decision --kind scope|pivot --gate GATE --reason TEXT --approver NAME',
+  'record-decision --kind scope|pivot --gate GATE --reason TEXT --approver NAME [--file EXACT_SCOPE_PROPOSAL.json]',
   'waive --gate GATE --criterion ID --scope TARGET --review-at UTC --confirm-user-approval',
   'reopen --gate NAME --approver NAME --reason TEXT --confirm-user-approval',
   'editor-lock acquire|release --owner NAME','gate-check --gate NAME',
@@ -147,8 +177,8 @@ function mainInner(argv){
   fs.writeFileSync(fd,JSON.stringify({pid:process.pid,at:new Date().toISOString()}));
   const lock=inside(root,'production/.studio-write.lock');if(!fs.existsSync(lock))return{ok:true,recovered:false};
   const fingerprint=hash(lock);
-  const lease=read(lock);if(!Number.isInteger(lease.pid)||lease.pid<1||!Number.isFinite(Date.parse(lease.at)))throw Error('Malformed lock: inspect manually; cannot establish a dead writer');
-  try{process.kill(lease.pid,0);throw Error('Writer PID is still alive; refusing recovery');}catch(error){if(error.code!=='ESRCH')throw error;}
+  const lease=read(lock);if(!Number.isInteger(lease.pid)||lease.pid<1||!validUtc(lease.at))throw Error('Malformed lock: inspect manually; cannot establish a dead writer');
+  if(ownerAlive(lease))throw Error('Writer PID is still alive; refusing recovery');
   const backup='production/recovery/lock-'+crypto.randomUUID()+'.json';atomic(inside(root,backup),{lease,reason:options.reason,at:new Date().toISOString()});if(hash(lock)!==fingerprint)throw Error('Writer lock changed during recovery');fs.unlinkSync(lock);return{ok:true,recovered:true,backup};
   }finally{fs.closeSync(fd);fs.unlinkSync(guard);}
  }
@@ -167,7 +197,7 @@ function mainInner(argv){
   const revision=state.revision;writeState(root,state,revision);return{ok:true,retired:[...retired],backup,note:'Original receipts and artifacts were not deleted. Use next for mandatory post-recovery rechecks, then renew affected evidence and approvals; retirement did not repair the game.'};
  });
  if(command==='editor-lock')return exclusive(root,()=>{
-  const lock=inside(root,'production/.editor-writer.lock'),action=rest[0]||options.action,owner=options.owner||'codex';
+  const lock=inside(root,'production/.editor-writer.lock'),action=options.action,owner=options.owner||'codex';
   if(action==='acquire'){
    if(!options.owner)throw Error('--owner is required');
    if(fs.existsSync(lock)){
@@ -186,6 +216,7 @@ function mainInner(argv){
   if(![1,2].includes(state?.schema_version))throw Error('Only schema 1 or 2 projects can be migrated');
   if(!options.confirm)throw Error('Review docs/studio-operations.md; pass --confirm to preserve legacy state and reset unverified gates.');
   return exclusive(root,()=>{
+   if(definitionHash(read(inside(root,'production/studio-state.json')))!==definitionHash(state))throw Error('Concurrent update; reread legacy records before migration');
    const initial=read(path.join(path.dirname(fileURLToPath(import.meta.url)),'schemas/initial-state.json'));
    const backup='production/migrations/v'+state.schema_version+'-'+crypto.randomUUID()+'.json';atomic(inside(root,backup),state);
    initial.project={name:state.project?.name||'',engine:'Unity',engine_version:state.project?.engine_version||''};
@@ -235,12 +266,14 @@ function mainInner(argv){
  });
  if(command==='record-decision')return exclusive(root,()=>{
   const allowed=['scope','pivot','reopen'];if(!allowed.includes(options.kind)||!options.gate||!options.reason||!options.approver)throw Error('--kind, --gate, --reason and --approver are required');
-  const revision=state.revision,id='decision-'+crypto.randomUUID();state.decisions.push({id,kind:options.kind,gate:options.gate,criterion:options.criterion||null,approver:options.approver,reason:options.reason,risk:options.risk||'Review during next milestone',scope:options.scope||'project',recorded_at:new Date().toISOString(),review_at:options['review-at']||null});writeState(root,state,revision);return{ok:true,id,revision:state.revision};
+  let scope_change_hash;
+  if(options.kind==='scope'){if(!options.file)throw Error('Scope approval requires --file with the exact proposed scope/budgets');const proposed=read(inside(root,options.file));const errors=[...schemaErrors(proposed.scope,stateSchema.properties.scope),...schemaErrors(proposed.budgets,stateSchema.properties.budgets)];if(errors.length)throw Error(errors.join('\n'));scope_change_hash=scopeChangeHash(state,proposed);}
+  const revision=state.revision,id='decision-'+crypto.randomUUID();state.decisions.push({id,...(scope_change_hash?{scope_change_hash}:{}),kind:options.kind,gate:options.gate,criterion:options.criterion||null,approver:options.approver,reason:options.reason,risk:options.risk||'Review during next milestone',scope:options.scope||'project',recorded_at:new Date().toISOString(),review_at:options['review-at']||null});writeState(root,state,revision);return{ok:true,id,revision:state.revision};
  });
  if(command==='waive')return exclusive(root,()=>{
   if(nonWaivable.includes(options.criterion))throw Error('This criterion cannot be waived');
   if(!options.gate||!options.criterion||!options.scope||!options['review-at']||!options.approver||!options.reason||!options['confirm-user-approval'])throw Error('Gate, criterion, scope, review date, approver, reason and explicit confirmation are required');
-  if(!Number.isFinite(Date.parse(options['review-at']))||Date.parse(options['review-at'])<=Date.now())throw Error('--review-at must be a future UTC timestamp');
+  if(!validUtc(options['review-at'])||Date.parse(options['review-at'])<=Date.now())throw Error('--review-at must be a future UTC timestamp');
   let definition;
   if(String(options.criterion).startsWith('defect:')){const items=read(inside(root,'production/defects.json')).items,matches=Array.isArray(items)?items.filter(item=>item.id===String(options.criterion).slice(7)):[];if(matches.length!==1||matches[0].severity!=='major'||matches[0].target!==options.scope)throw Error('Bug exceptions need one actual major defect and its matching target; blocker/critical bugs cannot be waived');definition=defectDefinition(matches[0]);}
   const revision=state.revision,id='waiver-'+crypto.randomUUID();state.decisions.push({id,kind:'waiver',gate:options.gate,criterion:options.criterion,approver:options.approver,reason:options.reason,risk:options.risk||'Accepted by user',scope:options.scope,recorded_at:new Date().toISOString(),review_at:options['review-at'],...(definition?{defect_definition:definition}:{})});writeState(root,state,revision);return{ok:true,id,revision:state.revision};
@@ -273,7 +306,9 @@ function mainInner(argv){
   for(const key of ['gates','gate_history','stage','evidence','evidence_integrity','candidate_builds','decisions','profile','project','revision','requirements_baseline'])if(JSON.stringify(candidate[key])!==JSON.stringify(state[key]))throw Error('Protected state field: '+key);
   if(JSON.stringify(candidate.scope)!==JSON.stringify(state.scope)||JSON.stringify(candidate.budgets)!==JSON.stringify(state.budgets)){
    const decision=state.decisions.find(d=>d.id===options['scope-decision']&&d.kind==='scope');
-   if(!decision||Date.now()-Date.parse(decision.recorded_at)>3600000)throw Error('Record the approved scope/budget decision, then pass its ID as --scope-decision (valid for one hour)');
+   const proposal=scopeChangeHash(state,candidate);
+   if(!decision||decision.applied_revision!==undefined||decision.scope_change_hash!==proposal||Date.now()-Date.parse(decision.recorded_at)>3600000)throw Error('Record an unused approval for this exact scope/budget proposal, then pass its ID as --scope-decision (valid for one hour)');
+   candidate.decisions=structuredClone(state.decisions);candidate.decisions.find(d=>d.id===decision.id).applied_revision=state.revision+1;
   }
   writeState(root,candidate,Number(options.revision));return{ok:true,revision:candidate.revision};
  });
@@ -325,14 +360,14 @@ function mainInner(argv){
 function retirementPlan(root,state,ids){
  if(ids.some(id=>!state.evidence.includes(id)))throw Error('Every explicitly retired ID must be registered');
  const retired=new Set(ids);let changed=true;
- while(changed){changed=false;for(const id of state.evidence)try{const receipt=read(inside(root,'production/evidence/'+id+'.json'));let original=null;try{if(receipt.kind==='build')original=read(inside(root,receipt.details.report)).signing?.original_build_id;}catch{}if((retired.has(receipt.build_id)||retired.has(original)||[...(receipt.supersedes||[]),...(receipt.recheck_of||[])].some(old=>retired.has(old)))&&!retired.has(id)){retired.add(id);changed=true;}}catch{}}
+ while(changed){changed=false;for(const id of state.evidence)try{const receipt=read(inside(root,'production/evidence/'+id+'.json'));let original=null;try{if(receipt.kind==='build')original=read(inside(root,receipt.details.report)).signing?.original_build_id;else if(receipt.kind==='preparation'&&receipt.status==='completed')original=read(inside(root,receipt.details.report)).preparation_start;}catch{}if((retired.has(receipt.build_id)||retired.has(original)||[...(receipt.supersedes||[]),...(receipt.recheck_of||[])].some(old=>retired.has(old)))&&!retired.has(id)){retired.add(id);changed=true;}}catch{}}
  return retired;
 }
 function retireFromState(root,state,retired,reason,{archive=true,approver='recovery'}={}){
  const requiredRechecks=[],unclassified=[];let currentSource;try{currentSource=sourceIdentity(root);}catch{}
  for(const id of retired)try{
   const file=inside(root,'production/evidence/'+id+'.json'),receipt=read(file);if(receipt.id!==id||hash(file)!==state.evidence_integrity[id])throw Error('Receipt metadata is not trustworthy');const gate=evidenceGate(state,receipt.kind);
-  if(receipt.status==='completed'&&['failed','blocked'].includes(receipt.result)&&gate&&(receipt.target==='project'&&(!receipt.source_hash||!currentSource||receipt.source_hash===currentSource)||Object.values(state.candidate_builds).includes(receipt.build_id)))requiredRechecks.push({id,receipt,gate});
+  if((receipt.kind==='preparation'&&receipt.status==='draft'||receipt.status==='completed'&&['failed','blocked'].includes(receipt.result))&&gate&&(receipt.target==='project'&&(!receipt.source_hash||!currentSource||receipt.source_hash===currentSource)||Object.values(state.candidate_builds).includes(receipt.build_id)))requiredRechecks.push({id,receipt,gate});
  }catch{unclassified.push(id);}
  // If receipt metadata itself is lost, do not assume it was a harmless pass.
  // Prefer restoring the original; approved retirement conservatively renews checks.

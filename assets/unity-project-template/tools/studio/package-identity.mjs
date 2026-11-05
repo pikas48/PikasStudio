@@ -3,6 +3,15 @@ import path from 'node:path';
 import {read,inside,hash} from './lib.mjs';
 import {utc} from './verification.mjs';
 
+// Check lexical package links before physical source-coverage deduplication.
+function checkedMutablePackagePath(root,location){
+ const base=path.resolve(location),relative=path.relative(path.resolve(root),base);
+ if(relative&&relative!=='..'&&!relative.startsWith('..'+path.sep)&&!path.isAbsolute(relative)){inside(root,relative);return base;}
+ let ancestor=base;
+ while(true){if(fs.lstatSync(ancestor).isSymbolicLink())throw Error('Linked external package paths cannot certify a source snapshot');const parent=path.dirname(ancestor);if(parent===ancestor)break;ancestor=parent;}
+ return base;
+}
+
 // Discovery records can become stale without damage to the protected state.
 // This read-only check is also the guide's route back to actual Editor facts.
 export function packageDiscoveryCheck(root){
@@ -26,11 +35,12 @@ export function validatePackageExport(root,relative,{fresh=true}={}){
   if(metadata.name!==item.name||metadata.version!==item.version||hash(inside(root,item.metadata))!==item.metadata_sha256)throw Error('Exported package metadata identity differs: '+item.name);
   if(typeof item.resolved_path!=='string'||!path.isAbsolute(item.resolved_path))throw Error('Package export needs the actual resolved location');
   if(fresh){
+   if(['local','localtarball'].includes(item.source))checkedMutablePackagePath(root,item.resolved_path);
    if(hash(path.join(item.resolved_path,'package.json'))!==item.metadata_sha256)throw Error('Resolved package metadata changed or moved; refresh export: '+item.name);
    const reference=manifest.dependencies?.[item.name]||locked[item.name]?.version;
    if(item.source==='git'&&(!locked[item.name]?.hash||item.git_hash!==locked[item.name].hash))throw Error('Resolved Git package differs from the locked commit: '+item.name);
    if(['registry','builtin'].includes(item.source)&&reference&&item.version!==(locked[item.name]?.version||reference))throw Error('Resolved package version differs from project references: '+item.name);
-   if(item.source==='local'&&reference?.startsWith('file:')&&path.resolve(root,'Packages',reference.slice(5)).toLowerCase()!==path.resolve(item.resolved_path).toLowerCase())throw Error('Resolved local package location differs from the project reference: '+item.name);
+   if(item.source==='local'&&reference?.startsWith('file:')&&fs.realpathSync.native(path.resolve(root,'Packages',reference.slice(5))).toLowerCase()!==fs.realpathSync.native(item.resolved_path).toLowerCase())throw Error('Resolved local package location differs from the project reference: '+item.name);
   }
  }
  return report;
@@ -78,8 +88,9 @@ export function externalPackageFiles(root){
   const index=read(indexFile);if(index.schema_version!==1||hash(inside(root,index.report))!==index.sha256)throw Error('Loaded-package export index is damaged; refresh read-only discovery');
   exported=validatePackageExport(root,index.report);
  }
- const withinProject=location=>{const relative=path.relative(root,location);return !path.isAbsolute(relative)&&relative!=='..'&&!relative.startsWith('..'+path.sep);};
- const sourceCovered=location=>['Assets','Packages','ProjectSettings'].some(folder=>{const relative=path.relative(path.join(root,folder),location);return !path.isAbsolute(relative)&&relative!=='..'&&!relative.startsWith('..'+path.sep);});
+ const physicalRoot=fs.realpathSync.native(root);
+ const withinProject=location=>{const relative=path.relative(physicalRoot,fs.realpathSync.native(location));return !path.isAbsolute(relative)&&relative!=='..'&&!relative.startsWith('..'+path.sep);};
+ const sourceCovered=location=>['Assets','Packages','ProjectSettings'].some(folder=>{const relative=path.relative(path.join(physicalRoot,folder),fs.realpathSync.native(location));return !path.isAbsolute(relative)&&relative!=='..'&&!relative.startsWith('..'+path.sep);});
  const mutable=new Map((exported?.packages||[]).filter(item=>['local','localtarball'].includes(item.source)).map(item=>[item.name,item]));
  for(const [id,reference]of Object.entries(dependencies))if(typeof reference==='string'&&reference.startsWith('file:')&&!fs.existsSync(inside(root,'Packages/'+id+'/package.json'))){
   const location=path.resolve(root,'Packages',reference.slice(5));
@@ -91,11 +102,9 @@ export function externalPackageFiles(root){
   mutable.set(id,{name:id,source:'local',resolved_path:path.dirname(inside(root,active.path))});
  }
  const files=[];
- for(const item of mutable.values())if(!sourceCovered(item.resolved_path)){
+ for(const item of mutable.values()){
+  const base=checkedMutablePackagePath(root,item.resolved_path);if(sourceCovered(base))continue;
   if(!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,199}$/.test(item.name))throw Error('Invalid external package name');
-  const base=path.resolve(item.resolved_path);
-  let ancestor=base;
-  while(true){if(fs.lstatSync(ancestor).isSymbolicLink())throw Error('Linked external package paths cannot certify a source snapshot');const parent=path.dirname(ancestor);if(parent===ancestor)break;ancestor=parent;}
   const walk=directory=>{
    if(fs.lstatSync(directory).isSymbolicLink())throw Error('Linked external package paths cannot certify a source snapshot');
    for(const name of fs.readdirSync(directory).sort()){
@@ -106,5 +115,5 @@ export function externalPackageFiles(root){
    }
   };walk(base);
  }
- return files.sort((a,b)=>a.path.localeCompare(b.path));
+ return files.sort((a,b)=>a.path<b.path?-1:a.path>b.path?1:0);
 }
