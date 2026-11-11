@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {spawn,spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {boundedPath,packageInventory,inspectProject,fileHash} from './project-facts.mjs';
+import {boundedPath,packageInventory,inspectProject,fileHash,generatedCookOrderFiles} from './project-facts.mjs';
 import {rootOf,readJson,freshJson,prepareParent,claim,release,id,now,transaction,artifact,permission,digest} from './records.mjs';
 import {need,list,unique} from './contract.mjs';
 import {checkedState,planObservation,recordObservation,closeInterruptedRun,receipt} from './studio-core.mjs';
@@ -50,6 +50,7 @@ export async function run(start,action,configRelative,{configuration='Developmen
   for(const previousId of [...supersedes,...recheckOf]){need(!state.retired[previousId],'A retired failure is not an active retry');const previous=receipt(root,state,previousId);need(previous.result!=='passed'&&previous.kind===(action==='package'?'build':action),'Recheck needs an actual failed matching operation');}
   for(const previousId of retryRuns)need(state.runs[previousId]?.needs_recheck,'Name an actual interrupted run needing retry');
   need(config.schema_version===1&&!config.example_only&&typeof config.engine_root==='string'&&path.isAbsolute(config.engine_root),'Actual project-PC engine configuration is required; do not run an unchanged example');
+  need(config.stage_prerequisites===undefined||typeof config.stage_prerequisites==='boolean','Prerequisite staging selection must be a boolean');
   need(Number.isInteger(timeoutMs)&&timeoutMs>=50&&timeoutMs<=43200000,'Choose a bounded timeout');
   need(['Development','Shipping'].includes(configuration)&&['editor','game'].includes(target),'Unsupported target/configuration');
   if(action==='compile'&&target==='editor')need(configuration==='Development','Editor iteration uses its actual Development target');
@@ -69,7 +70,7 @@ export async function run(start,action,configRelative,{configuration='Developmen
     args=[descriptor,'-unattended','-nop4','-stdout','-FullStdOutLogOutput','-ExecCmds=Automation RunTest '+state.plan.tests.map(test=>test.name).join('+')+';Quit','-ReportExportPath='+boundedPath(root,folder+'/automation')];
   }else{
     kind='build';environment=configuration==='Shipping'?'ShippingPackage':'DevelopmentPackage';checks=['target-receipt','package-payload','run-completion'];
-    args=['BuildCookRun','-project='+descriptor,'-noP4','-utf8output','-platform=Win64','-target='+targetInfo.name,'-clientconfig='+configuration,...(prebuilt?[]:['-build']),'-cook','-stage','-package','-pak','-archive','-map='+state.plan.target.maps.join('+'),'-CookCultures='+state.plan.target.cultures.join('+'),'-stagingdirectory='+boundedPath(root,'Builds/'+runId+'/Stage'),'-archivedirectory='+boundedPath(root,output)];
+    args=['BuildCookRun','-project='+descriptor,'-noP4','-utf8output','-platform=Win64','-target='+targetInfo.name,'-clientconfig='+configuration,...(prebuilt?[]:['-build']),...(configuration==='Shipping'?['-nodebuginfo']:[]),...(config.stage_prerequisites===true?['-prereqs']:[]),'-cook','-stage','-package','-pak','-archive','-map='+state.plan.target.maps.join('+'),'-CookCultures='+state.plan.target.cultures.join('+'),'-stagingdirectory='+boundedPath(root,'Builds/'+runId+'/Stage'),'-archivedirectory='+boundedPath(root,output)];
     need(!fs.existsSync(boundedPath(root,'Builds/'+runId)),'Use a fresh package/staging location');
   }
   if(action!=='automation'){
@@ -88,6 +89,14 @@ export async function run(start,action,configRelative,{configuration='Developmen
     const completed=processResult.exit_code===0&&!processResult.error&&!processResult.timed_out&&!processResult.cancelled;
     actualChecks.push({id:'run-completion',result:completed?'passed':'failed',observation:JSON.stringify(processResult)});
     try{
+      if(action==='package')for(const relative of generatedCookOrderFiles){
+        const original=boundedPath(root,relative);
+        if(fs.existsSync(original)){
+          need(fs.statSync(original).isFile(),'Cook-order output must be a regular file');
+          const retained=folder+'/cook-order/'+path.posix.basename(relative);
+          fs.copyFileSync(original,prepareParent(root,retained),fs.constants.COPYFILE_EXCL);artifacts.push(retained);
+        }
+      }
       if(action==='automation'){
         const raw=folder+'/automation/index.json';artifacts.push(raw);const parsed=automationResults(readJson(root,raw),state.plan.tests.map(test=>test.name));actualChecks.push(...parsed.checks);
       }else{

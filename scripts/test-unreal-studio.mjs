@@ -42,11 +42,13 @@ if(report&&!control.missing){
  put(path.join(report,'index.json'),control.malformed?'not-json':{devices:[{instance:'SIMULATED-device',platform:control.wrongEnvironment?'Windows':'WindowsEditor'}],succeeded:control.fail?0:1,succeededWithWarnings:0,failed:control.fail?1:0,notRun:0,inProcess:0,tests});
 }else if(!report&&!control.missing){
  const packaged=args.includes('BuildCookRun'),name=packaged?get('-target'):args[0],configuration=packaged?get('-clientconfig'):args[2],type=name.endsWith('Editor')?'Editor':'Game';
+ if(packaged&&control.generatedCookOrder)for(const name of ['EditorOpenOrder','CookerOpenOrder'])put(path.join(root,'Build/Windows/FileOpenOrder/'+name+'.log'),'SIMULATED generated '+name+' '+Date.now());
  const binary=path.join(root,'Binaries/Win64/'+name+'-'+configuration+'.exe');put(binary,image(name+' '+configuration));
  put(path.join(root,'Binaries/Win64/'+name+'-'+configuration+'.target'),{TargetName:name,Platform:'Win64',Configuration:control.wrongConfiguration?'Development':configuration,TargetType:type,Version:{MajorVersion:5,MinorVersion:control.wrongEngine?7:8,PatchVersion:0},BuildPlugins:['EnginePlugin'],PluginNameToEnabledState:{EnginePlugin:true,InactivePlugin:false},BuildProducts:[{Path:binary,Type:'Executable'}]});
  const archive=get('-archivedirectory');if(archive){const player=control.wrapper?path.join(archive,'Windows'):archive;put(path.join(player,'Fixture.exe'),image('bootstrap'));put(path.join(player,'Fixture/Binaries/Win64/'+(control.renameRuntime?'RenamedRuntime.exe':path.basename(binary))),control.wrongPayload?'MZ WRONG':fs.readFileSync(binary));put(path.join(player,'Fixture/Content/Paks/Fixture.pak'),'SIMULATED cooked payload');}
 }
 const staged=get('-archivedirectory');if(staged&&control.privatePayload)put(path.join(staged,control.privatePayload),'SIMULATED private studio information');
+if(staged&&control.packageExtras){if(!args.includes('-nodebuginfo'))put(path.join(staged,'Fixture/Binaries/Win64/Fixture.pdb'),'SIMULATED private debug symbols');if(args.includes('-prereqs'))put(path.join(staged,'Engine/Extras/Redist/SIMULATED-prerequisite.txt'),'SIMULATED prerequisite marker; not an installer');}
 process.exitCode=control.exit??0;
 `);
  put(root,'control.json',{});put(root,'production/runs/setup/help.log','SIMULATED installed tool help checked');
@@ -156,6 +158,26 @@ test('managed Automation parses actual raw JSON and retains repeated failures un
 });
 test('zero-exit missing or malformed Automation reports remain failed attempts',async()=>{
  const f=fixture();for(const control of [{missing:true},{malformed:true}]){put(f.root,'control.json',control);const result=await run(f.root,'automation',f.config);assert.equal(result.ok,false);assert.equal(load(f.root).runs[result.run_id].status,'completed');assert.equal(core.receipt(f.root,load(f.root),result.receipt_id).result,'failed');}
+});
+test('real-cook regression retains rewritten order logs as managed artifacts and still rejects authored source drift',async()=>{
+ const f=fixture();put(f.root,'control.json',{generatedCookOrder:true});
+ const first=await run(f.root,'package',f.config,{configuration:'Shipping'});assert.equal(first.ok,true,JSON.stringify(first));
+ const second=await run(f.root,'package',f.config,{configuration:'Shipping'});assert.equal(second.ok,true,JSON.stringify(second));
+ const receipt=core.receipt(f.root,load(f.root),second.receipt_id);
+ for(const name of ['EditorOpenOrder','CookerOpenOrder']){
+  const retained=receipt.retained_artifacts.find(item=>item.original_path.endsWith('/cook-order/'+name+'.log'));assert.ok(retained);
+  assert.equal(fs.readFileSync(path.join(f.root,retained.path),'utf8'),fs.readFileSync(path.join(f.root,'Build/Windows/FileOpenOrder/'+name+'.log'),'utf8'));
+ }
+ put(f.root,'control.json',{generatedCookOrder:true,drift:true});const drift=await run(f.root,'package',f.config,{configuration:'Shipping'});assert.equal(drift.ok,false);assert.equal(drift.source_stable,false);
+});
+test('real-package regression strips Shipping debug data and explicitly stages selected prerequisites',async()=>{
+ const f=fixture();put(f.root,'control.json',{packageExtras:true});const config=readJson(f.root,f.config);config.stage_prerequisites=true;put(f.root,f.config,config);
+ const shipping=await run(f.root,'package',f.config,{configuration:'Shipping'});assert.equal(shipping.ok,true,JSON.stringify(shipping));const state=load(f.root),proof=core.receipt(f.root,state,shipping.receipt_id),command=readJson(f.root,state.runs[shipping.run_id].command.path),inventory=readJson(f.root,proof.report.details.inventory);
+ assert.ok(command.args.includes('-nodebuginfo'));assert.ok(command.args.includes('-prereqs'));assert.equal(inventory.files.some(file=>file.path.endsWith('.pdb')),false);assert.ok(inventory.files.some(file=>file.path.endsWith('SIMULATED-prerequisite.txt')));
+ config.stage_prerequisites=false;put(f.root,f.config,config);const development=await run(f.root,'package',f.config);assert.equal(development.ok,true);const later=load(f.root),devCommand=readJson(f.root,later.runs[development.run_id].command.path),devProof=core.receipt(f.root,later,development.receipt_id),devInventory=readJson(f.root,devProof.report.details.inventory);assert.equal(devCommand.args.includes('-nodebuginfo'),false);assert.equal(devCommand.args.includes('-prereqs'),false);assert.ok(devInventory.files.some(file=>file.path.endsWith('.pdb')));
+});
+test('prerequisite staging rejects mistyped policy before a managed attempt or lease is created',async()=>{
+ const f=fixture(),config=readJson(f.root,f.config),before=load(f.root).revision;config.stage_prerequisites='true';put(f.root,f.config,config);await assert.rejects(run(f.root,'package',f.config,{configuration:'Shipping'}),/must be a boolean/);assert.equal(load(f.root).revision,before);assert.equal(fs.existsSync(path.join(f.root,'production/unreal/editor.lock')),false);
 });
 test('managed package matches actual target runtime bytes and binds nested payload identity',async()=>{
  const f=fixture(),result=await run(f.root,'package',f.config,{configuration:'Shipping'});assert.equal(result.ok,true,JSON.stringify(result));core.selectCandidate(f.root,result.receipt_id);const state=load(f.root),candidate=core.currentCandidate(f.root,state,{shipping:true});assert.equal(candidate.report.details.target.configuration,'Shipping');const inventory=readJson(f.root,candidate.report.details.inventory);put(f.root,inventory.files.find(entry=>entry.path.endsWith('.pak')).path,'SIMULATED changed package');assert.throws(()=>core.currentCandidate(f.root,state,{shipping:true}),/package files changed/);

@@ -2,6 +2,7 @@
   "example_only": true,
   "schema_version": 1,
   "engine_root": "C:/REPLACE_WITH_ACTUAL_ENGINE_ROOT",
+  "stage_prerequisites": false,
   "tools": {
     "compile": {"executable": "C:/ACTUAL_NATIVE_DOTNET_HOST.exe", "prefix": ["C:/ACTUAL_ENGINE/Engine/Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll"], "help_artifact": "production/runs/actual-setup/ubt-help.log"},
     "package": {"executable": "C:/ACTUAL_NATIVE_DOTNET_HOST.exe", "prefix": ["C:/ACTUAL_ENGINE/Engine/Binaries/DotNET/AutomationTool/AutomationTool.dll"], "help_artifact": "production/runs/actual-setup/uat-help.log"},

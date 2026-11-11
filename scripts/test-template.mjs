@@ -108,6 +108,19 @@ test('Unreal preview is inert; installation supplies complete specialist routes 
   assert.match(hook(root), /Unreal state \(manual Markdown\)/);
 });
 
+test('workflow MIT notice survives both installers without replacing the game license', () => {
+  const expected = fs.readFileSync(path.join(repo, 'LICENSE'));
+  for (const engine of ['Unreal', 'Unity']) {
+    const root = fixture(engine), gameLicense = 'SIMULATED existing user game license\n';
+    put(root, 'LICENSE', gameLicense);
+    success(install(root, { engine }));
+    assert.deepEqual(fs.readFileSync(path.join(root, 'PikasStudio-LICENSE.txt')), expected);
+    assert.equal(read(root, 'LICENSE'), gameLicense);
+    const manifest = JSON.parse(read(root, engine === 'Unreal' ? 'production/pikasstudio-install-manifest.json' : 'tools/studio/install-manifest.json'));
+    assert.equal(manifest.files['PikasStudio-LICENSE.txt'], digest(expected));
+  }
+});
+
 test('Unity installer rejects source/project overlap before writing', () => {
   const bundle = fixture('none');
   for (const rel of ['assets/unity-project-template', 'skills', '.codex-plugin', 'scripts/install-unity-project.ps1']) {
@@ -548,7 +561,7 @@ if(-not $global:SIMULATEDAliasRetargeted){throw 'SIMULATED preview barrier not r
 });
 
 test('release metadata README inventory and installers agree on the current version',()=>{
- const metadata=JSON.parse(read(repo,'.codex-plugin/plugin.json')),inventory=JSON.parse(read(repo,'.codex-plugin/template-files.json'));assert.equal(metadata.version,'0.24.24');assert.equal(inventory.version,metadata.version);assert.ok(read(repo,'README.md').includes('Version '+metadata.version+'.'));
+ const metadata=JSON.parse(read(repo,'.codex-plugin/plugin.json')),inventory=JSON.parse(read(repo,'.codex-plugin/template-files.json'));assert.match(metadata.version,/^\d+\.\d+\.\d+$/);assert.ok(fs.statSync(path.join(repo,'FIXES-'+metadata.version+'.md')).isFile());assert.equal(inventory.version,metadata.version);assert.ok(read(repo,'README.md').includes('Version '+metadata.version+'.'));
  const checked=spawnSync(process.execPath,[path.join(repo,'scripts/update-template-inventory.mjs'),'--check'],{encoding:'utf8'});assert.equal(checked.status,0,checked.stderr);
  for(const engine of ['Unity','Unreal']){const root=fixture(engine);success(install(root,{engine}));const file=engine==='Unity'?'tools/studio/install-manifest.json':'production/pikasstudio-install-manifest.json';assert.equal(JSON.parse(read(root,file)).version,metadata.version);}
 });

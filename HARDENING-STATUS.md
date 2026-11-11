@@ -1,4 +1,22 @@
-# Autonomous review/fix cycles — ongoing
+# Template validation checkpoint
+
+## Current blocker — Nwiro host capability, 2026-11-06
+
+The user supplied Nwiro Codex logs showing preserved preparation records but no gameplay work: shell execution is disabled, so the required studio CLI cannot initialize/read operational state there. Installed Nwiro bridge source confirms the host prompt and terminal handler enforce that restriction. This is a host/workflow compatibility gap in the earlier handoff, not proof of project corruption. File Editor is enabled but cannot replace validated CLI/history transactions.
+
+This desktop session now has both terminal access and the Nwiro connector. Actual read-only connector calls reconfirmed PikasStudioTest / Unreal 5.8.4 / WindowsEditor Development. Recommended arrangement: a terminal-capable lead here using Nwiro as the Editor bridge; alternatively keep Nwiro's internal chat as lead with a coordinated CLI helper. User preference for that arrangement remains to be resolved. No host policy/configuration, protected state, gameplay assets or release checks were changed. Findings and the corrected handoff are saved in the game under production/host-capability-findings.md and production/nwiro-handoff.md. Scope approval remains valid.
+
+The actual plan still needs valid target/test/budget/hardware definitions. Code inspection confirms concept initialization does not require already passed Shipping/Automation results or SDK-readiness proof; those are later real execution/release prerequisites. No plan was declared complete or initialized in this investigation.
+
+## Current direction — Unreal first, 2026-11-05
+
+The user cleared the earlier Goal and selected Unreal Engine as the primary focus while retaining the Unity implementation. Actual setup has now begun in `PikasStudioTest` under Desktop/UE. PikasStudio 0.24.24 and 13 skills were installed after an additive 138-action preview; all 245 original project files and all installer-manifest hashes were verified. The project descriptor and existing Nwiro connection file remained unchanged. Nwiro 1.0.15 is installed; its live server advertises 482 tools (227 built-in, 255 Epic). Direct local MCP read calls confirmed project PikasStudioTest, Unreal 5.8.4 and map Lvl_ThirdPerson; an imported Epic getselectedactors call also passed. Actual evidence is under the game's `production/runs/rehearsal-setup-20261105T150448Z/`, with setup notes in its production/engine-setup.md and evidence-log.md.
+
+The user forwarded a successful read-only response from the Codex chat inside Nwiro and confirmed all four initial Editor Play checks work. The user then explicitly approved the collect-three-pickups → exit → restart/quit rehearsal scope and requested continuing actual work inside Nwiro. Approval is recorded in the game's design/game-vision.md and setup evidence. A complete handoff is in the game's production/nwiro-handoff.md. The Nwiro Codex chat should now lead the approved rehearsal, completing actual foundation facts and plan initialization before the governed implementation. No gameplay edits, real build/Automation/package run, operational structured initialization or later milestone approval has occurred in this setup chat. Native build configuration remains pending. Claude's adapter remains untested. No unattended review loop is active. Earlier deferred-testing statements below describe the previous offline phase.
+
+The user prefers exercising the combined Nwiro built-in and imported Epic tool sources from the beginning. Use that combined configuration for the rehearsal once enabled and discovered; a Nwiro-only baseline is optional, not a prerequisite. Verify actual project identity and tool availability first, record the source used by each operation, and keep one Editor writer at a time. Do not claim the optional source was toggled or a client connected merely from this saved plan.
+
+Read-only setup inspection found `C:/Program Files/Epic Games/UE_5.8/Engine/Build/Build.version` reporting 5.8.4 and an existing UnrealEditor.exe. This verifies installed file metadata/presence, not successful Editor launch, packaging or SDK readiness. Recommended first rehearsal: a separate disposable Third Person Blueprint Windows project, baseline Editor/player checks, then starter installation and a tiny complete loop with actual test/build/failure/retry/resume/update evidence. Follow with a small C++/hybrid rehearsal to exercise native compilation when the actual toolchain is available. Clean-Windows/player/hardware evidence remains a separate applicable validation phase.
 
 ## Cleanup checkpoint — 2026-11-05
 
@@ -6,7 +24,7 @@ At the user's request, 1,085 generated review/test files (49.85 MiB) were remove
 
 Historical `.cache/...` evidence references in reports now resolve beneath that external archive's `audit-cache/...` subtree. No test session was active during cleanup. Future validation should use the retained `scripts/test-*.mjs` suites; the archived one-off probes and runners are maintenance history.
 
-Continue review → fix → test → next round without another prompt. Actual engine/game/project rehearsal remains deferred; hourly automation stays paused. Do not mark complete merely after clean passes.
+The earlier offline review reached the readiness checkpoint below. The prior hourly automation remains paused. Next work follows the user's Unreal rehearsal direction; do not restart the cleared review Goal automatically.
 
 ## Last verified batch AA — 0.24.24, 2026-11-05
 
@@ -25,3 +43,17 @@ No actual engine/project work, software installs, publication, spending, externa
 User resumed on 2026-11-04; account tools confirm ordinary usage is allowed. Goal tool still reports prior usageLimited state; model tools cannot resume lifecycle state. Official docs describe /goal resume as user/system control. Computer Use forbids automating the observed ChatGPT desktop UI; no UI input sent. Continue useful repository work and checkpoint; do not falsely claim automatic Goal state is active.
 
 No actual engine/game/signer, installation, spending, external messages, publication, Git history writes or synced ChatGPT-source edits. No subagents authorized. Preserve prior/user changes and sealed reports. Keep exact live sessions and next action here before yielding.
+
+## Actual Unreal rehearsal — 0.24.26, 2026-11-11
+
+The offline checkpoint above is historical. Actual UE 5.8.4 Blueprint/Win64 project testing has now exercised the installed workflow in PikasStudioTest. The rehearsal exposed and repaired generated cook-order source drift (0.24.25), stock descriptor/receipt parsing, Shipping debug-symbol exclusion, explicit prerequisite bundling and installed workflow license retention (0.24.26). Current game 0.1.3 also strips an unused stock Editor cloud-service configuration through supported project packaging settings. Installed engine/plugin code was not modified.
+
+All 123 relevant descriptor/facts/studio regressions and the installer/version/hash check pass. Actual 0.1.3 native Shipping packaging and both named native Automation tests pass. Nine fresh observations plus the scoped private-use rights review are retained with stable full-input identities. The owner played, restarted and quit the actual Shipping game; keyboard, saved-asset, boundary and measured checks supplement that report. The original 238 content files and all 11 rehearsal/test assets remain unchanged from their expected versions. Source resolution covers 153,863 files and 233 conservative stock compiled-plugin inputs; these are not all delivered runtime modules.
+
+The game records finish the exact local delivery and milestone review independently. No clean-Windows first-launch, commercial distribution, native C++ project, other-platform, signing, publication or universal accessibility claim follows from this Blueprint rehearsal. Short-run metrics, warm-start bounds, separate GPU verification and a minor button-label contrast improvement remain explicitly qualified. Current detail: [REVIEW-UNREAL-REHEARSAL-0.24.26.md](REVIEW-UNREAL-REHEARSAL-0.24.26.md) and [FIXES-0.24.26.md](FIXES-0.24.26.md).
+
+### Template closeout scope correction
+
+The user clarified that the template remains the product under test. PikasStudioTest is an integration fixture, and its release-candidate status is not the template's next goal. Continuing the sample game's shipment milestones was scope drift. Close the template rehearsal with installation/update-preservation and test-data-contamination checks; do not expand the sample game or require another playthrough. The selected actual Blueprint/Win64 route is verified, while clean-Windows distribution and a real native C++ project remain explicitly unverified coverage. No OS/VM/runtime installation is needed or authorized for this closeout. Preserve the sample game's existing state/evidence; do not reset its history to change the framing.
+
+Closeout completed: 40 of 41 full installer/session cases passed initially; the sole failure was an obsolete 0.24.24 version pin. It now verifies canonical version/release-note/README/inventory/installer agreement, and its targeted recheck passes. All 41 cases are accounted for alongside the 123 descriptor/facts/studio checks and actual engine rehearsal. The installable assets/skills have no test-project or user-path contamination, and the Unreal starter has no actual structured game state or `.local.json` machine configuration. Inventory/whitespace checks pass. Template 0.24.26 is ready for controlled actual-project use on the verified Blueprint/Win64 route. Future work follows the intended Unreal project, not further fixture-game release milestones.

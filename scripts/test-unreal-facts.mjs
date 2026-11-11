@@ -7,13 +7,39 @@ import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {unrealProject,inspectProject,captureSource,compareSource,packageInventory,retainReport,main} from '../assets/unreal-project-template/tools/unreal/project-facts.mjs';
+import {effectivePluginNames} from '../assets/unreal-project-template/tools/unreal/full-inputs.mjs';
 const repo=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),roots=[];
 const put=(root,relative,value)=>{const file=path.join(root,relative);fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,typeof value==='string'||Buffer.isBuffer(value)?value:JSON.stringify(value));return file;};
 function fixture({descriptor=true}={}){const root=fs.mkdtempSync(path.join(os.tmpdir(),'pikas-unreal-facts-'));roots.push(root);if(descriptor)put(root,'Fixture.uproject',{FileVersion:3,EngineAssociation:'SIMULATED-association'});return root;}
 const install=(root,bundle=repo)=>spawnSync('pwsh',['-NoProfile','-NonInteractive','-File',path.join(bundle,'scripts/install-unreal-project.ps1'),'-ProjectPath',root],{encoding:'utf8',timeout:120000,windowsHide:true});
 const bundle=()=>{const root=fixture({descriptor:false});for(const relative of ['assets/unreal-project-template','scripts/install-unreal-project.ps1','skills','.codex-plugin'])fs.cpSync(path.join(repo,relative),path.join(root,relative),{recursive:true});return root;};
+
+test('actual UBT receipts support omitted empty states and serialized Plugins arrays',()=>{
+ assert.deepEqual([...effectivePluginNames({BuildPlugins:['EnginePlugin','Engine/Plugins/Other/Other.uplugin']})],['engineplugin','other']);
+ assert.deepEqual([...effectivePluginNames({Plugins:[{Name:'Enabled',Enabled:true},{Name:'Disabled',Enabled:false}],BuildPlugins:['CompiledOnly']})],['enabled','compiledonly']);
+ assert.deepEqual([...effectivePluginNames({Plugins:[{Name:'Only',Enabled:true}]})],['only']);
+ assert.deepEqual([...effectivePluginNames({BuildPlugins:[]})],[]);
+ assert.deepEqual([...effectivePluginNames({BuildPlugins:['Compiled'],PluginNameToEnabledState:{Enabled:true,Disabled:false}})],['enabled','compiled']);
+});
+test('effective plugin facts reject malformed and ambiguous states rather than dropping them',()=>{
+ for(const raw of [{},{Plugins:{}},{Plugins:[{}]},{Plugins:[{Name:'A',Enabled:'false'}]},{Plugins:[{Name:'A',Enabled:true},{Name:'a',Enabled:false}]},{Plugins:[{Name:'A',Enabled:true}],PluginNameToEnabledState:{A:false}},{BuildPlugins:'A'},{BuildPlugins:[null]},{BuildPlugins:['']},{BuildPlugins:['A'],PluginNameToEnabledState:[]}])assert.throws(()=>effectivePluginNames(raw));
+});
 test.after(()=>{for(const root of roots){assert.equal(path.dirname(path.resolve(root)),path.resolve(os.tmpdir()));assert.ok(path.basename(root).startsWith('pikas-unreal-facts-'));assert.equal(fs.lstatSync(root).isSymbolicLink(),false);fs.rmSync(root,{recursive:true,force:true});}});
 
+test('real-cook regression excludes only generated project order logs from source, preserving authored inputs and payload inventory',()=>{
+ const root=fixture();
+ for(const relative of ['Build/Windows/Resources/Icon.ico','Build/Windows/FileOpenOrder/ManualOrder.txt','Build/Windows/FileOpenOrder/Custom.log','Content/Build/Windows/FileOpenOrder/EditorOpenOrder.log'])put(root,relative,'SIMULATED authored');
+ const before=captureSource(root);
+ for(const relative of ['Build/Windows/FileOpenOrder/EditorOpenOrder.log','Build/Windows/FileOpenOrder/CookerOpenOrder.log'])put(root,relative,'SIMULATED generated cook sequence');
+ assert.equal(compareSource(root,before).ok,true);
+ put(root,'Build/Windows/FileOpenOrder/EditorOpenOrder.log','SIMULATED reordered on second cook');assert.equal(compareSource(root,before).ok,true);
+ put(root,'Build/Windows/Resources/Icon.ico','SIMULATED changed icon');assert.deepEqual(compareSource(root,before).changed,['Build/Windows/Resources/Icon.ico']);
+ const protectedInputs=captureSource(root);
+ for(const relative of ['Build/Windows/FileOpenOrder/ManualOrder.txt','Build/Windows/FileOpenOrder/Custom.log','Content/Build/Windows/FileOpenOrder/EditorOpenOrder.log'])put(root,relative,'SIMULATED changed authored input');
+ assert.equal(compareSource(root,protectedInputs).changed.length,3);
+ put(root,'Builds/Player/Build/Windows/FileOpenOrder/EditorOpenOrder.log','SIMULATED staged file');
+ assert.ok(packageInventory(root,'Builds/Player').files.some(file=>file.path.endsWith('/EditorOpenOrder.log')));
+});
 test('Unreal inspection distinguishes a descriptor association from an explicitly provided engine version',()=>{
  const root=fixture(),engine=fixture({descriptor:false});put(engine,'Engine/Build/Build.version',{MajorVersion:5,MinorVersion:8,PatchVersion:0});
  assert.equal(inspectProject(root).selected_engine,null);assert.equal(inspectProject(root).engine_association,'SIMULATED-association');assert.equal(inspectProject(root,{engineRoot:engine}).selected_engine.version,'5.8.0');

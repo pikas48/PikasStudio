@@ -108,6 +108,14 @@ node tools/unreal/run.mjs package --config production/engine-tools.local.json --
 node tools/unreal/studio.mjs candidate --id ACTUAL_PASSED_BUILD_RECEIPT
 ```
 
+Managed Shipping packaging explicitly excludes debug symbols with UAT's
+`-nodebuginfo`. Set the optional boolean `stage_prerequisites` to `true` in the
+actual PC's engine-tool configuration only when runtime installers should be
+bundled; this passes the installed UAT's `-prereqs`. Its default is false.
+Bundling does not run installers or prove first launch on clean Windows. Inspect
+the actual output instead of assuming a prerequisite filename from an older
+engine version. Keep `PikasStudio-LICENSE.txt` with installed workflow source.
+
 Runs retain their real command, stdout/stderr, pre-run source/requirements,
 actual target receipts or Automation JSON, post-run comparison and passed/failed
 outcome. Empty, missing, malformed, skipped-required, failed or incomplete test
@@ -116,6 +124,14 @@ runtime bytes are required for final builds. Blueprint staging may rename an
 engine executable; its actual bytes still must match. The actual player root is
 selected inside any Windows archive wrapper, with an explicit verified
 `package_subfolder` when ambiguous. No compile or package result proves play.
+
+Inspect native cooked-container listings and staged INI files as well as loose
+payload names. Stock plugin config can carry Editor cloud-service settings,
+including credential fields, into a player. Distinguish installed public/default
+values from project-specific secrets without printing values. Remove unused
+Editor-only sections through the project's supported packaging denylist, then
+inspect a fresh package and verify the actual game still works. Do not alter
+installed engine/plugin source or globally strip settings used by the game.
 
 An executable target product must clear the PE DLL flag, even when its filename
 ends in `.exe`. Actual dynamic-library products retain DLL support. This is a

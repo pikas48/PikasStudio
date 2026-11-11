@@ -2,9 +2,11 @@
 
 PikasStudio is a reusable Codex workflow for taking a Unity or Unreal Engine game from an initial idea to a supported Windows release. It packages thirteen discoverable skills. Each engine has its own installable workflow, progress tracking, build/test tools, evidence and milestone checks. Codex guides the order and handles routine coding choices for a beginner.
 
-Version 0.24.24. Unity and Unreal are separate engine choices; neither installed workflow needs the other. This is a template, not a prebuilt game. Unreal now includes its own governed idea-to-shipment path and native process adapters. Real-engine rehearsal is still deferred: isolated tests cannot prove an actual game builds or plays. See [UNREAL-PARITY.md](UNREAL-PARITY.md) for capabilities and remaining limits. Publication always needs separate authorization.
+Unreal Engine is the primary development and real-project testing focus. Existing Unity support is retained as a secondary route.
 
-The current repair batch is tracked in [FIXES-0.24.24.md](FIXES-0.24.24.md). Autonomous review/fix cycles continue in [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md) and [HARDENING-STATUS.md](HARDENING-STATUS.md); clean passes do not automatically stop the requested reviews. Actual engine/game testing remains deferred.
+Version 0.24.26. Unity and Unreal are separate engine choices; neither installed workflow needs the other. This is a template, not a prebuilt game. Unreal now includes its own governed idea-to-shipment path and native process adapters. The real Unreal 5.8.4 rehearsal now has native FunctionalTests, a verified local Shipping build and owner play feedback; clean-Windows and final release checks remain pending. Isolated fixtures alone do not prove gameplay. See [UNREAL-PARITY.md](UNREAL-PARITY.md) for capabilities and remaining limits. Publication always needs separate authorization.
+
+The current real-project repair is tracked in [FIXES-0.24.26.md](FIXES-0.24.26.md). The offline review reached its [actual-project testing handoff](REVIEW-READINESS-0.24.24.md). Review history is in [AUTONOMOUS-REVIEW-LOG.md](AUTONOMOUS-REVIEW-LOG.md), and current direction is in [HARDENING-STATUS.md](HARDENING-STATUS.md). The earlier autonomous review Goal was cleared; actual Unreal project rehearsal is underway.
 
 ## Download and work from multiple PCs
 

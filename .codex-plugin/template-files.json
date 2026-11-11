@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "version": "0.24.24",
+  "version": "0.24.26",
   "unity": [
     ".codex/agents/art-audio-director.toml",
     ".codex/agents/creative-director.toml",
@@ -38,6 +38,7 @@
     "Assets/_Game/AGENTS.md",
     "Assets/_Game/Runtime/CodexGameStudio.Runtime.asmdef",
     "Packages/AGENTS.md",
+    "PikasStudio-LICENSE.txt",
     "ProjectSettings/AGENTS.md",
     "design/game-design-document.md",
     "design/game-vision.md",
@@ -167,6 +168,7 @@
     ".codex/config.toml",
     ".gitignore",
     "AGENTS.md",
+    "PikasStudio-LICENSE.txt",
     "design/game-design-document.md",
     "design/game-vision.md",
     "docs/architecture/technical-design.md",
@@ -221,6 +223,7 @@
     "tools/unreal/signing.mjs",
     "tools/unreal/studio-core.mjs",
     "tools/unreal/studio.mjs",
+    "tools/unreal/unreal-json.mjs",
     "tools/unreal/utc.mjs",
     "tools/unreal/verify-signature.ps1"
   ],

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {parseUnrealDescriptor} from './unreal-json.mjs';
 
 const need=(condition,message)=>{if(!condition)throw Error(message);};
 const read=file=>JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));
@@ -7,6 +8,30 @@ const within=(root,file)=>{const rel=path.relative(root,file);return rel!==''&&r
 const normalized=value=>value.replaceAll('\\','/');
 const generated=new Set(['Intermediate','Saved','DerivedDataCache']);
 const order=(a,b)=>a<b?-1:a>b?1:0;
+
+// UBT writes its optional state dictionary as a Plugins object array and omits
+// it when empty. BuildPlugins remains a conservative set of compiled plugins.
+export function effectivePluginNames(raw){
+  need(Array.isArray(raw.BuildPlugins)||Array.isArray(raw.Plugins)||Object.hasOwn(raw,'PluginNameToEnabledState'),'Selected engine receipt lacks effective plugin facts; update the adapter for its actual format');
+  const active=new Set(),states=new Map();
+  function state(name,enabled){
+    need(typeof name==='string'&&name.trim()===name&&name.length>0&&typeof enabled==='boolean','Invalid effective plugin state');
+    const key=name.toLowerCase();need(!states.has(key),'Duplicate effective plugin state: '+name);states.set(key,enabled);if(enabled)active.add(key);
+  }
+  if(Object.hasOwn(raw,'Plugins')){
+    need(Array.isArray(raw.Plugins),'Invalid effective Plugins array');
+    for(const entry of raw.Plugins){need(entry&&typeof entry==='object'&&!Array.isArray(entry),'Invalid effective plugin entry');state(entry.Name,entry.Enabled);}
+  }
+  if(Object.hasOwn(raw,'PluginNameToEnabledState')){
+    const legacy=raw.PluginNameToEnabledState;need(legacy&&typeof legacy==='object'&&!Array.isArray(legacy),'Invalid effective plugin state map');
+    for(const [name,enabled]of Object.entries(legacy))state(name,enabled);
+  }
+  if(Object.hasOwn(raw,'BuildPlugins')){
+    need(Array.isArray(raw.BuildPlugins),'Invalid build-plugin list');
+    for(const value of raw.BuildPlugins){need(typeof value==='string'&&value.trim().length>0,'Unsupported build-plugin entry');const name=path.win32.basename(value).replace(/\.uplugin$/i,'').toLowerCase();need(name.length>0,'Empty build-plugin name');active.add(name);}
+  }
+  return active;
+}
 
 // Read-only, deliberately conservative input coverage. A full installed engine
 // and selected SDKs can be large. This avoids treating a version label as proof
@@ -67,7 +92,7 @@ export function fullInputs(project,engineRoot,{boundedPath,fileHash:hashFile}) {
       need(found.length===1,'Ambiguous plugin directory: '+relative);const name=found[0].name.slice(0,-8);
       const prior=descriptors.get(name.toLowerCase());
       if(prior){need(fs.realpathSync.native(boundedPath(prior.base,prior.relative))===fs.realpathSync.native(absolute),'Ambiguous plugin name across project/engine/external roots: '+name);return;}
-      const descriptor=read(boundedPath(base,relative+'/'+found[0].name));need(descriptor&&Number.isInteger(descriptor.FileVersion),'Invalid plugin descriptor: '+name);
+      const descriptor=parseUnrealDescriptor(fs.readFileSync(boundedPath(base,relative+'/'+found[0].name),'utf8'));need(descriptor&&Number.isInteger(descriptor.FileVersion),'Invalid plugin descriptor: '+name);
       const descriptorFile=boundedPath(base,relative+'/'+found[0].name),label='@plugin-registry/'+name+'.uplugin';
       files.set(label,{path:label,sha256:fileHash(descriptorFile),size:fs.statSync(descriptorFile).size});
       descriptors.set(name.toLowerCase(),{name,base,relative,kind,descriptor});return;
@@ -96,10 +121,7 @@ export function fullInputs(project,engineRoot,{boundedPath,fileHash:hashFile}) {
   need(raw.TargetType==='Game'&&raw.Platform==='Win64'&&raw.Configuration==='Shipping'&&typeof raw.TargetName==='string','Input discovery must use an actual Win64 Game Shipping receipt');
   const version=read(boundedPath(engine,'Engine/Build/Build.version'));
   need(raw.Version&&['MajorVersion','MinorVersion','PatchVersion'].every(key=>raw.Version[key]===version[key]),'Input discovery target belongs to a different engine version');
-  need(Array.isArray(raw.BuildPlugins)&&raw.PluginNameToEnabledState&&typeof raw.PluginNameToEnabledState==='object'&&!Array.isArray(raw.PluginNameToEnabledState),'Selected engine receipt lacks effective plugin facts; update the adapter for its actual format');
-  const active=new Set(Object.entries(raw.PluginNameToEnabledState).filter(([,enabled])=>enabled===true).map(([name])=>name.toLowerCase()));
-  need(Object.values(raw.PluginNameToEnabledState).every(value=>typeof value==='boolean'),'Invalid effective plugin state map');
-  for(const value of raw.BuildPlugins){need(typeof value==='string','Unsupported build-plugin entry');const name=path.win32.basename(value).replace(/\.uplugin$/i,'').toLowerCase();active.add(name);}
+  const active=effectivePluginNames(raw);
   for(const name of active){
     const plugin=descriptors.get(name);need(plugin,'Effective plugin cannot be resolved unambiguously: '+name);
     if(mode==='prebuilt'&&plugin.kind!=='engine-plugin'&&plugin.descriptor.Modules?.length)need(plugin.descriptor.Installed===true,'Owned/external native plugins require native compilation; only reviewed installed prebuilt dependencies use prebuilt mode');
