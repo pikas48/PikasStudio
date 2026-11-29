@@ -6,7 +6,7 @@ import {boundedPath,captureSource} from './project-facts.mjs';
 import {rootOf,readJson,freshJson,prepareParent,id,now,artifact,verifyArtifacts,transaction} from './records.mjs';
 import {need,definitionHash} from './contract.mjs';
 import {checkedState,currentCandidate} from './studio-core.mjs';
-import {inventory,sameFiles,separateRoots,inspectLocal,overlap} from './player-inventory.mjs';
+import {inventory,sameFiles,separateRoots,inspectLocal,overlap,localHostId} from './player-inventory.mjs';
 
 const script=path.join(path.dirname(fileURLToPath(import.meta.url)),'archive.ps1');
 function archive(action,file,{source,maxBytes}={}){
@@ -36,7 +36,7 @@ export function createDelivery(start,{engineRoot,format='zip',out}={}){
   prepareParent(root,relative);fs.mkdirSync(destination,{recursive:false});
   // Compare real filesystem roots, including ancestor aliases.
   separateRoots(source,destination);
-  const files=inventory(source),manifest={schema_version:1,type:'unreal-delivery',id:deliveryId,build_id:candidate.id,requirements_hash:state.plan_hash,definition_hash:candidate.definition_hash,source_hash:snapshot.source_hash,source_folder:packageInventory.folder,candidate_physical_root:fs.realpathSync.native(source),delivery_physical_root:fs.realpathSync.native(destination),format,files,...(state.plan.profile.signing?{entry_point:candidate.report.details.entry_point}:{}),created_at:now()};
+  const files=inventory(source),manifest={schema_version:1,type:'unreal-delivery',id:deliveryId,build_id:candidate.id,requirements_hash:state.plan_hash,definition_hash:candidate.definition_hash,source_hash:snapshot.source_hash,source_folder:packageInventory.folder,host_id:localHostId(),candidate_physical_root:fs.realpathSync.native(source),delivery_physical_root:fs.realpathSync.native(destination),format,files,...(state.plan.profile.signing?{entry_point:candidate.report.details.entry_point}:{}),created_at:now()};
   if(format==='zip'){manifest.artifact=relative+'/Game.zip';archive('create',boundedPath(root,manifest.artifact),{source});manifest.artifact_sha256=artifact(root,manifest.artifact).sha256;const expanded=archive('inspect',boundedPath(root,manifest.artifact),{maxBytes:files.reduce((sum,file)=>sum+file.size,0)});sameFiles(expanded.files,files);}
   else{manifest.directory=relative+'/player';fs.cpSync(source,boundedPath(root,manifest.directory),{recursive:true,errorOnExist:true,force:false});sameFiles(inventory(boundedPath(root,manifest.directory)),files);}
   sameFiles(inventory(source),files);need(captureSource(root,{engineRoot}).source_hash===snapshot.source_hash,'Source changed while delivery was prepared');
@@ -62,13 +62,23 @@ export function validateInstallation(root,state,value,verifiedManifest){
   need(value&&value.type==='unreal-installation'&&value.delivery_id===manifest.id&&value.build_id===manifest.build_id&&value.artifact_sha256===(manifest.artifact_sha256??null),'Installation inventory belongs to another exact delivery');sameFiles(value.files,manifest.files);need(Array.isArray(value.source_files),'Repeat standalone inspection to retain the actual source payload identity');sameFiles(value.source_files,manifest.files);
   need(typeof value.physical_root==='string'&&path.isAbsolute(value.physical_root)&&typeof value.candidate_physical_root==='string'&&path.isAbsolute(value.candidate_physical_root),'Actual captured physical installation/source roots are required');
   need(manifest.candidate_physical_root&&manifest.delivery_physical_root,'Repackage to retain source/delivery provenance');
-  need(![manifest.candidate_physical_root,manifest.delivery_physical_root].some(source=>overlap(source,value.physical_root)),'Installation overlaps the captured candidate/delivery source');
-  const contains=(root,file)=>{const relative=path.relative(root,file);return !relative||relative!=='..'&&!relative.startsWith('..'+path.sep)&&!path.isAbsolute(relative);};
-  need(!contains(value.physical_root,value.candidate_physical_root)&&!contains(value.candidate_physical_root,value.physical_root),'Captured installation overlaps its source');
-  if(fs.existsSync(value.physical_root))need(fs.realpathSync.native(value.physical_root)===value.physical_root,'Current installation alias differs from captured physical root');
-  if(value.requested_install_root&&fs.existsSync(value.requested_install_root))need(fs.realpathSync.native(value.requested_install_root)===value.physical_root,'Installation ancestor alias changed after inspection');
-  if(fs.existsSync(value.physical_root))sameFiles(inventory(value.physical_root),manifest.files);
-  if(fs.existsSync(value.physical_root))separateRoots(boundedPath(root,manifest.source_folder),value.physical_root);
+  need(value.host_id===undefined||/^[a-f0-9]{64}$/.test(value.host_id),'Invalid installation host identity');
+  const sameOrigin=!value.host_id||!manifest.host_id||value.host_id===manifest.host_id;
+  if(sameOrigin)need(![manifest.candidate_physical_root,manifest.delivery_physical_root].some(source=>overlap(source,value.physical_root)),'Installation overlaps the captured candidate/delivery source');
+  need(!overlap(value.physical_root,value.candidate_physical_root),'Captured installation overlaps its source');
+  if(value.host_id&&manifest.format==='directory'){
+    need(typeof value.artifact_physical_root==='string'&&path.isAbsolute(value.artifact_physical_root),'Actual captured delivery directory is required');
+    need(!overlap(value.physical_root,value.artifact_physical_root),'Captured installation overlaps its delivery directory');
+  }
+  if(!value.host_id||value.host_id===localHostId()){
+    if(value.requested_install_root&&fs.existsSync(value.requested_install_root))need(fs.realpathSync.native(value.requested_install_root)===value.physical_root,'Installation ancestor alias changed after inspection');
+    if(fs.existsSync(value.physical_root)){
+      need(fs.realpathSync.native(value.physical_root)===value.physical_root,'Current installation alias differs from captured physical root');
+      sameFiles(inventory(value.physical_root),manifest.files);
+      separateRoots(boundedPath(root,manifest.source_folder),value.physical_root);
+      if(manifest.format==='directory')separateRoots(boundedPath(root,manifest.directory),value.physical_root);
+    }
+  }
   need(value.files.some(file=>file.path===value.entry_point&&/\.exe$/i.test(file.path)),'Recorded launch executable is not in the actual installed payload');
   return true;
 }

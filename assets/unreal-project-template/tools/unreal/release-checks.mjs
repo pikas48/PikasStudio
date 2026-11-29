@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import {readJson,digest} from './records.mjs';
-import {need,text,list,timestamp,windowsOS} from './contract.mjs';
+import {need,text,list,unique,timestamp,windowsOS} from './contract.mjs';
 import {deliveryFacts,validateInstallation} from './delivery.mjs';
 
 const under=(file,prefix)=>file===prefix||file.startsWith(prefix.endsWith('/')?prefix:prefix+'/');
@@ -70,7 +70,22 @@ export function domainErrors(root,state,value,{source,candidate,manifest}={}){
     text(baseline.id,'Clean Windows baseline ID');text(baseline.os,'Observed Windows version');need(windowsOS(baseline.os),'Clean baseline must identify Windows');need(baseline.id===details.environment_id,'Clean baseline and actual tested environment differ');
     list(details.runtime_components,'Actual runtime requirements',{empty:true});list(details.before,'Observed runtime versions before',{empty:true});list(details.after,'Observed runtime versions after',{empty:true});
     list(details.delivery_steps,'Actual prerequisite delivery actions');includesProof(report,details.logs);
-    for(const component of details.runtime_components){text(component.id,'Runtime component');text(component.source,'Actual runtime source');text(component.version,'Actual runtime version');need(details.after.some(actual=>actual.id===component.id&&actual.available===true&&typeof actual.version==='string'&&actual.version.trim()),'Required runtime is not observed after delivery: '+component.id);}
+    for(const [label,entries] of [['Runtime requirements',details.runtime_components],['Before inventory',details.before],['After inventory',details.after]]){
+      for(const entry of entries)text(entry?.id,label+' component ID');
+      unique(entries.map(entry=>entry.id),label+' component IDs');
+    }
+    for(const actual of [...details.before,...details.after]){
+      need(typeof actual.available==='boolean','Record observed runtime availability for '+actual.id);
+      if(actual.available)text(actual.version,'Observed runtime version for '+actual.id);
+    }
+    const before=new Map(details.before.map(actual=>[actual.id,actual])),after=new Map(details.after.map(actual=>[actual.id,actual]));
+    for(const component of details.runtime_components){
+      text(component.source,'Actual runtime source');text(component.version,'Required runtime version');
+      need(component.provided_by_os===undefined||typeof component.provided_by_os==='boolean','OS-provided runtime marker must be a boolean');
+      need(component.provided_by_os===true||before.get(component.id)?.available!==true,'Required non-OS runtime was already available on the clean baseline: '+component.id);
+      const installed=after.get(component.id);
+      need(installed?.available===true&&installed.version.trim()===component.version.trim(),'Required runtime version is not observed after delivery: '+component.id+' ('+component.version+')');
+    }
     for(const action of details.delivery_steps){text(action.action,'Actual delivery action');need(action.result==='passed','Prerequisite delivery failed');}
     need(state.plan.profile.channels.every(channel=>details.channels?.includes(channel)),'Prerequisite delivery plan/check does not cover every selected channel');
   });

@@ -6,7 +6,7 @@ import {boundedPath,packageInventory,inspectProject,fileHash,generatedCookOrderF
 import {rootOf,readJson,freshJson,prepareParent,claim,release,id,now,transaction,artifact,permission,digest} from './records.mjs';
 import {need,list,unique} from './contract.mjs';
 import {checkedState,planObservation,recordObservation,closeInterruptedRun,receipt} from './studio-core.mjs';
-import {automationResults,receiptLocation,targetResults,playerFolder} from './engine-results.mjs';
+import {automationResults,receiptLocation,targetResults,playerFolder,matchesSnapshotTool} from './engine-results.mjs';
 
 function validateTool(root,tool) {
   need(tool&&typeof tool.executable==='string'&&path.isAbsolute(tool.executable),'Select an actual native engine/toolchain executable');
@@ -14,8 +14,17 @@ function validateTool(root,tool) {
   need(fs.statSync(tool.executable).isFile(),'Engine tool executable is missing');
   list(tool.prefix,'Native launcher file arguments',{empty:true});
   for(const file of tool.prefix){need(typeof file==='string'&&path.isAbsolute(file)&&fs.statSync(file).isFile(),'Launcher prefixes must be actual selected tool files, not shell snippets');}
-  const help=artifact(root,tool.help_artifact);
-  return {executable:tool.executable,executable_sha256:fileHash(tool.executable),prefix:tool.prefix.map(file=>({path:file,sha256:fileHash(file)})),help};
+  const help=artifact(root,tool.help_artifact),executable=fs.realpathSync.native(tool.executable);
+  const prefix=tool.prefix.map(file=>fs.realpathSync.native(file));
+  return {executable,executable_sha256:fileHash(executable),prefix:prefix.map(file=>({path:file,sha256:fileHash(file)})),help};
+}
+function validateSourceTool(root,action,identity,snapshot) {
+  if(!snapshot.inputs_complete)return;
+  const selected=readJson(root,'production/engine-tools.local.json').tools[action];
+  const expected=[selected.executable,...selected.prefix].map(file=>fs.realpathSync.native(file));
+  const actual=[identity.executable,...identity.prefix.map(file=>file.path)];
+  need(actual.length===expected.length&&actual.every((file,index)=>file===expected[index])&&matchesSnapshotTool(snapshot,action,identity),
+    'Managed '+action+' tool must match the executable and launch files in the full-input snapshot');
 }
 function compileStamp(root,engineRoot,locator,target){
   const file=receiptLocation(root,engineRoot,locator),stat=fs.statSync(file);
@@ -58,7 +67,8 @@ export async function run(start,action,configRelative,{configuration='Developmen
   const inputPath=boundedPath(root,'production/unreal-inputs.local.json'),inputs=fs.existsSync(inputPath)?readJson(root,'production/unreal-inputs.local.json'):null,prebuilt=inputs?.enabled===true&&inputs.toolchain_mode==='prebuilt';
   need(!(prebuilt&&action==='compile'),'Installed prebuilt mode packages Blueprint content; native edits/compilation need the native toolchain path');
   need(engine.version===state.plan.engine_version,'Selected engine differs from approved project version');
-  const tool=config.tools?.[action],identity=validateTool(root,tool),runId=id('run'),folder='production/runs/'+runId;
+  const identity=validateTool(root,config.tools?.[action]),tool={executable:identity.executable,prefix:identity.prefix.map(file=>file.path)};
+  const runId=id('run'),folder='production/runs/'+runId;
   const targetInfo={name:action==='compile'&&target==='editor'?state.plan.target.editor_target:state.plan.target.name,platform:'Win64',configuration,type:action==='compile'&&target==='editor'?'Editor':'Game'};
   let args,checks,environment,kind,locator;
   const project=inspectProject(root).descriptor,descriptor=boundedPath(root,project),output='Builds/'+runId+'/Archive';
@@ -78,7 +88,7 @@ export async function run(start,action,configRelative,{configuration='Developmen
   }
   const lease=claim(root,'production/unreal/editor.lock','Managed Unreal '+action+' '+runId);
   try{
-    const planned=planObservation(root,{kind,checks,environment,actor:'Unreal managed runner',context:{...(action==='automation'?{suite:state.plan.tests.map(test=>test.name)}:{target:targetInfo}),...(taskId!==undefined?{task_id:taskId}:{})}},{engineRoot});
+    const planned=planObservation(root,{kind,checks,environment,actor:'Unreal managed runner',context:{...(action==='automation'?{suite:state.plan.tests.map(test=>test.name)}:{target:targetInfo}),...(taskId!==undefined?{task_id:taskId}:{})}},{engineRoot,validateSource:snapshot=>validateSourceTool(root,action,identity,snapshot)});
     const retainedPlan=readJson(root,planned.observation_plan),started=now();
     let beforeCompile=null;
     if(action==='compile')try{beforeCompile=compileStamp(root,engineRoot,locator,targetInfo);}catch{}

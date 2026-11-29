@@ -116,6 +116,12 @@ Bundling does not run installers or prove first launch on clean Windows. Inspect
 the actual output instead of assuming a prerequisite filename from an older
 engine version. Keep `PikasStudio-LICENSE.txt` with installed workflow source.
 
+With full input resolution enabled, every managed command uses the actual
+executable and launcher files recorded in `production/engine-tools.local.json`.
+An alternate `--config` can point to the same physical files. The run checks
+their hashes against the pre-run snapshot. A retained command with different
+tool hashes needs a fresh managed run before it can support approval.
+
 Runs retain their real command, stdout/stderr, pre-run source/requirements,
 actual target receipts or Automation JSON, post-run comparison and passed/failed
 outcome. Empty, missing, malformed, skipped-required, failed or incomplete test
@@ -193,6 +199,12 @@ contract in `tools/unreal/contract.mjs` and `release-checks.mjs` for its details
   and named project-relative copied/synthetic `fixtures` with `id` and `path`.
   Every declared fixture needs retained proof. Fixture and relevant bug-definition
   drift invalidates a run.
+- Clean-Windows prerequisite reports use distinct component IDs and Boolean
+  `available` observations in their `before` and `after` inventories. A
+  required runtime supplied by Windows may be marked `provided_by_os: true`
+  with the OS identified as its source. Other required runtimes must be absent
+  before delivery. Record the exact required version in `runtime_components`
+  and the actual matching version in `after`.
 - Selected online/purchase/privacy checks use approved test environments and
   retained real observations. Offline games need none of those systems.
 
@@ -225,6 +237,11 @@ waives a mandatory failed check. Include unresolved known issues in delivery.
    Its `-Manifest -Artifact -Install -Source -EntryPoint -EnvironmentId -UserData
    -Out` values identify actual paths/data. Import the fresh JSON as an artifact;
    file inspection alone does not establish first launch or human behaviour.
+   The collector and delivery manifest record a hashed Windows installation
+   identifier so paths from a different PC are interpreted there. Legacy
+   records without that identifier keep the earlier path checks. If those
+   checks conflict on a clean PC, prepare a fresh delivery and capture a new
+   report with the updated collector.
    Run that reviewed helper with Windows PowerShell. If process policy is needed,
    `powershell.exe -NoProfile -ExecutionPolicy Bypass -File PATH` applies only to
    that invocation; never change the machine/user execution policy. The internal

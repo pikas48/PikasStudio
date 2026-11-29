@@ -258,6 +258,23 @@ test('full input package runs and relocations retain equivalent source identity 
  assert.equal(compareSource(f.root,before,{engineRoot:moved}).ok,true);
 });
 
+test('full-input runs use the snapshotted physical launcher and allow an equivalent config file',async()=>{
+ const f=fixture(),alternateConfig='production/alternate-tools.json';enableFullInputs(f);
+ const config=readJson(f.root,f.config),original=config.tools.package.prefix[0];
+ const alternate=put(f.container,'alternate-launcher.mjs',fs.readFileSync(original));
+ config.tools.package.prefix=[alternate];put(f.root,alternateConfig,config);
+ const before=load(f.root);
+ await assert.rejects(run(f.root,'package',alternateConfig,{configuration:'Shipping'}),/tool must match.*full-input snapshot/);
+ fs.appendFileSync(alternate,'\n// SIMULATED different launcher');
+ await assert.rejects(run(f.root,'package',alternateConfig,{configuration:'Shipping'}),/tool must match.*full-input snapshot/);
+ assert.deepEqual(load(f.root),before);
+ config.tools.package.prefix=[original];put(f.root,alternateConfig,config);
+ const result=await run(f.root,'package',alternateConfig,{configuration:'Shipping'});
+ assert.equal(result.ok,true,JSON.stringify(result));
+ core.selectCandidate(f.root,result.receipt_id);
+ assert.equal(core.currentCandidate(f.root,load(f.root),{shipping:true}).id,result.receipt_id);
+});
+
 async function shippingDelivery(f,{format='zip'}={}){
  const built=await run(f.root,'package',f.config,{configuration:'Shipping'});assert.equal(built.ok,true,JSON.stringify(built));core.selectCandidate(f.root,built.receipt_id);const delivered=createDelivery(f.root,{engineRoot:f.engine,format});selectDelivery(f.root,delivered.delivery_id);return delivered;
 }
@@ -265,6 +282,21 @@ function installedCopy(f){
  const state=load(f.root),manifest=deliveryFacts(f.root,state),destination=path.join(f.container,'Installed-'+Math.random());fs.cpSync(path.join(f.root,manifest.source_folder),destination,{recursive:true});
  const inspected=inspectInstallation(f.root,{install:destination,entryPoint:'Fixture.exe',environmentId:'SIMULATED-clean-windows',userData:'SIMULATED isolated copied user data'});return {...inspected,folder:destination};
 }
+test('installation reports use recorded hashes when remote paths collide with development paths',async()=>{
+ const f=fixture();await shippingDelivery(f,{format:'directory'});
+ const installed=installedCopy(f),state=load(f.root),manifest=deliveryFacts(f.root,state);
+ const unrelated=path.dirname(put(f.container,'UnrelatedDevFolder/other.txt','SIMULATED unrelated local bytes'));
+ const remoteHost='a'.repeat(64),remote={...installed.installation,host_id:remoteHost,physical_root:unrelated,requested_install_root:unrelated};
+ assert.notEqual(installed.installation.host_id,remoteHost);
+ assert.equal(validateInstallation(f.root,state,remote,manifest),true);
+ assert.throws(()=>validateInstallation(f.root,state,{...remote,host_id:installed.installation.host_id},manifest),/payload differs/);
+ assert.throws(()=>validateInstallation(f.root,state,{...remote,artifact_physical_root:unrelated},manifest),/overlaps its delivery directory/);
+ assert.throws(()=>validateInstallation(f.root,state,{...remote,candidate_physical_root:unrelated},manifest),/overlaps its source/);
+ const reusedPath={...remote,physical_root:manifest.candidate_physical_root,requested_install_root:manifest.candidate_physical_root,candidate_physical_root:installed.installation.physical_root};
+ assert.equal(validateInstallation(f.root,state,reusedPath,manifest),true);
+ assert.throws(()=>validateInstallation(f.root,state,{...reusedPath,host_id:manifest.host_id},manifest),/overlaps the captured/);
+});
+
 test('ZIP delivery verifies expanded bytes and independent installation while preserving the original',async()=>{
  const f=fixture();await shippingDelivery(f);const installed=installedCopy(f),state=load(f.root);assert.equal(validateInstallation(f.root,state,installed.installation),true);
  const manifest=deliveryFacts(f.root,state);assert.throws(()=>inspectInstallation(f.root,{install:path.join(f.root,manifest.source_folder),entryPoint:'Fixture.exe',environmentId:'SIMULATED',userData:'SIMULATED'}),/physically separate|overlaps the captured/);
@@ -390,9 +422,11 @@ async function recordRequired(f,stage){
   if(kind==='rights')details=started=>({entries:ownershipRequirements(readJson(f.root,readJson(f.root,started.observation_plan).source.path)).map(group=>({id:group.id,input_hash:group.input_hash,status:'licensed',provider:'SIMULATED provider',rights:'SIMULATED actual reviewed rights',reviewer:'SIMULATED reviewer',reviewed_at:now(),proofs:[proof]}))});
   if(kind==='input-resolution')details=started=>({source_hash:started.source_hash,toolchain_selection:'SIMULATED actual compiler/SDK and build rule review',proofs:[proof]});
   if(['prerequisites','install','distribution'].includes(kind)){
-   const installation=f.installation||installedCopy(f);f.installation=installation;artifacts.push(installation.inventory);context.delivery_id=state.delivery;details={installation_inventory:installation.inventory,environment_id:installation.installation.environment_id,user_data_identity:installation.installation.user_data_identity,player_started_at:now()};
+   const installation=f.installation||installedCopy(f);f.installation=installation;artifacts.push(installation.inventory);context.delivery_id=state.delivery;details={installation_inventory:installation.inventory,environment_id:installation.installation.environment_id,user_data_identity:installation.installation.user_data_identity};
    if(kind==='prerequisites'){environment='CleanWindows';Object.assign(details,{baseline:{id:details.environment_id,os:'SIMULATED clean Windows',architecture:'x64',engine_installed:false,development_tools_installed:false,preexisting_non_os_prerequisites:[]},runtime_components:[{id:'simulated-runtime',source:'SIMULATED official runtime',version:'SIMULATED 1'}],before:[],after:[{id:'simulated-runtime',version:'SIMULATED 1',available:true}],delivery_steps:[{action:'SIMULATED actual prerequisite delivery',result:'passed'}],logs:[proof],channels:state.plan.profile.channels});}
    if(kind==='distribution'){environment='CustomerDownload';context.authorization_id=state.publication.id;Object.assign(details,{download_source:'https://example.invalid/SIMULATED-customer-download',channel_build_id:'SIMULATED channel release',download_logs:[proof]});}
+   const installationDetails=details;
+   details=()=>({...installationDetails,player_started_at:now()});
   }
   if(kind==='package'){context.delivery_id=state.delivery;environment='ShippingGame';details={product_name:state.plan.project_name,runtime_audit:{unapproved_services_absent:true,credentials_absent:true,private_debug_data_absent:true},maps:state.plan.target.maps,cultures:state.plan.target.cultures,credits_locations:['SIMULATED actual credits screen'],known_issues:[],support:'SIMULATED support',rollback:'SIMULATED known-good rollback',proofs:[proof]};}
   if(['online','purchases','privacy'].includes(kind))details={system:'SIMULATED selected service',test_environment:'SIMULATED approved test environment',production_accounts_untouched:true,proofs:[proof]};
@@ -593,8 +627,34 @@ test('actual staged Windows wrapper and renamed Blueprint runtime resolve to the
 test('standalone built-in PowerShell collector matches delivery bytes without Node or Unreal on the clean environment',async()=>{
  const f=fixture();await shippingDelivery(f,{format:'directory'});const installed=installedCopy(f),state=load(f.root),manifest=deliveryFacts(f.root,state),manifestFile=put(f.container,'manifest.json',manifest),output=path.join(f.container,'clean-inspection.json');
  const args=['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',path.join(template,'tools/unreal/player-inventory.ps1'),'-Manifest',manifestFile,'-Artifact',path.join(f.root,manifest.artifact??manifest.directory),'-Install',installed.folder,'-Source',path.join(f.root,manifest.source_folder),'-EntryPoint','Fixture.exe','-EnvironmentId','SIMULATED-clean-windows','-UserData','SIMULATED isolated copied user data','-Out',output];
- const invoked=spawnSync(process.platform==='win32'?'powershell.exe':'pwsh',args,{encoding:'utf8',timeout:30000});assert.ifError(invoked.error);assert.equal(invoked.status,0,invoked.stdout+invoked.stderr);const report=JSON.parse(fs.readFileSync(output,'utf8'));assert.equal(validateInstallation(f.root,state,report),true);const retained=fileHash(output);
+ const invoked=spawnSync(process.platform==='win32'?'powershell.exe':'pwsh',args,{encoding:'utf8',timeout:30000});assert.ifError(invoked.error);assert.equal(invoked.status,0,invoked.stdout+invoked.stderr);const report=JSON.parse(fs.readFileSync(output,'utf8'));assert.equal(validateInstallation(f.root,state,report),true);assert.equal(report.host_id,installed.installation.host_id);assert.equal(report.artifact_physical_root,installed.installation.artifact_physical_root);const retained=fileHash(output);
+ const remoteManifest={...manifest,host_id:'a'.repeat(64),candidate_physical_root:installed.installation.physical_root};
+ const remoteArgs=[...args];remoteArgs[remoteArgs.indexOf('-Manifest')+1]=put(f.container,'remote-manifest.json',remoteManifest);
+ const remoteOutput=path.join(f.container,'remote-inspection.json');remoteArgs[remoteArgs.indexOf('-Out')+1]=remoteOutput;
+ const remote=spawnSync(process.platform==='win32'?'powershell.exe':'pwsh',remoteArgs,{encoding:'utf8',timeout:30000});
+ assert.ifError(remote.error);assert.equal(remote.status,0,remote.stdout+remote.stderr);
+ assert.equal(validateInstallation(f.root,state,JSON.parse(fs.readFileSync(remoteOutput,'utf8')),remoteManifest),true);
  const again=spawnSync(process.platform==='win32'?'powershell.exe':'pwsh',args,{encoding:'utf8',timeout:30000});assert.notEqual(again.status,0);assert.equal(fileHash(output),retained);
+});
+
+test('clean Windows prerequisite reports reconcile availability and verify the required runtime version',async()=>{
+ const f=fixture();await shippingDelivery(f,{format:'directory'});
+ const installed=installedCopy(f),environmentId=installed.installation.environment_id,proof='production/runs/prerequisite-proof.txt';
+ put(f.root,proof,'SIMULATED prerequisite evidence');
+ const details={installation_inventory:installed.inventory,environment_id:environmentId,user_data_identity:installed.installation.user_data_identity,
+  baseline:{id:environmentId,os:'SIMULATED Windows 11',architecture:'x64',engine_installed:false,development_tools_installed:false,preexisting_non_os_prerequisites:[]},
+  runtime_components:[{id:'runtime',source:'SIMULATED selected package',version:'2'}],before:[{id:'runtime',available:false}],after:[{id:'runtime',available:true,version:'2'}],
+  delivery_steps:[{action:'SIMULATED prerequisite delivery',result:'passed'}],logs:[proof],channels:['direct']};
+ const check=changes=>{
+  const result=observation(f,'prerequisites',['clean-baseline','delivery','first-launch'],{environment:'CleanWindows',method:'human',context:{delivery_id:load(f.root).delivery},artifacts:[installed.inventory,proof],details:{...details,...changes}});
+  return {result,contract:core.receipt(f.root,load(f.root),result.receipt_id).report.checks.find(item=>item.id==='evidence-contract')};
+ };
+ const present=[{id:'runtime',available:true,version:'2'}];
+ const masked=check({before:present});assert.equal(masked.result.ok,false);assert.match(masked.contract.observation,/already available/);
+ const wrong=check({after:[{id:'runtime',available:true,version:'1'}]});assert.equal(wrong.result.ok,false);assert.match(wrong.contract.observation,/Required runtime version/);
+ const duplicate=check({after:[...present,...present]});assert.equal(duplicate.result.ok,false);assert.match(duplicate.contract.observation,/duplicates/);
+ assert.equal(check({}).result.ok,true);
+ assert.equal(check({before:present,runtime_components:[{...details.runtime_components[0],source:'SIMULATED Windows component',provided_by_os:true}]}).result.ok,true);
 });
 
 test('major defect acceptance expires and cannot follow a different candidate or waive a mandatory failed check',async()=>{

@@ -4,8 +4,22 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import os from 'node:os';
+import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
+let hostId;
+export function localHostId(){
+  if(hostId)return hostId;
+  let identity=os.hostname();
+  if(process.platform==='win32'){
+    const result=execFileSync('reg.exe',['query','HKLM\\SOFTWARE\\Microsoft\\Cryptography','/v','MachineGuid','/reg:64'],{encoding:'utf8',windowsHide:true,timeout:5000});
+    identity=result.match(/^[ \t]*MachineGuid[ \t]+REG_SZ[ \t]+(\S+)/m)?.[1];
+    if(!identity)throw Error('Cannot identify the local Windows installation');
+  }
+  hostId=crypto.createHash('sha256').update(identity.trim().toLowerCase()).digest('hex');
+  return hostId;
+}
 export function sha256(file){const hash=crypto.createHash('sha256'),buffer=Buffer.alloc(65536),fd=fs.openSync(file,'r');try{let count;while((count=fs.readSync(fd,buffer,0,buffer.length,null)))hash.update(buffer.subarray(0,count));return hash.digest('hex');}finally{fs.closeSync(fd);}}
 export function assertWindowsName(name){
   if(!name||name.length>255||name==='.'||name==='..'||/[. ]$|[<>:"/\\|?*\x00-\x1f]/.test(name)||/^(?:CON|PRN|AUX|NUL|COM[1-9\u00b9\u00b2\u00b3]|LPT[1-9\u00b9\u00b2\u00b3])(?:\.|$)/i.test(name))throw Error('Unsupported Windows payload name: '+JSON.stringify(name));
@@ -38,16 +52,16 @@ export function inspectLocal({manifest,artifact,install,source,entryPoint,enviro
   if(typeof environmentId!=='string'||!environmentId.trim()||typeof userData!=='string'||!userData.trim())throw Error('Record the actual environment and isolated user-data identities');
   if(!manifest||manifest.schema_version!==1||manifest.type!=='unreal-delivery'||!Array.isArray(manifest.files)||!manifest.files.length)throw Error('Use the actual portable delivery manifest');
   if(!manifest.candidate_physical_root||!manifest.delivery_physical_root)throw Error('Repackage to retain source/delivery provenance for portable inspection');
-  const installed=fs.realpathSync.native(install);
-  if([manifest.candidate_physical_root,manifest.delivery_physical_root].some(source=>overlap(source,installed)))throw Error('Installation overlaps the captured candidate/delivery source');
+  const installed=fs.realpathSync.native(install),host_id=localHostId();
+  if((!manifest.host_id||manifest.host_id===host_id)&&[manifest.candidate_physical_root,manifest.delivery_physical_root].some(source=>overlap(source,installed)))throw Error('Installation overlaps the captured candidate/delivery source');
   if(manifest.format==='zip'){if(sha256(artifact)!==manifest.artifact_sha256)throw Error('Actual local/downloaded archive does not match the selected delivery');}
   else if(manifest.format==='directory')sameFiles(inventory(artifact),manifest.files);else throw Error('Unsupported delivery format');
   const sourceFiles=inventory(source);sameFiles(sourceFiles,manifest.files);
   const roots=separateRoots(source,install),files=inventory(install);sameFiles(files,manifest.files);
-  if(manifest.format==='directory')separateRoots(artifact,install);
+  const artifactRoot=manifest.format==='directory'?separateRoots(artifact,install).candidate_physical_root:null;
   if(manifest.entry_point&&entryPoint!==manifest.entry_point)throw Error('Installation must launch the approved signed entry point');
   if(typeof entryPoint!=='string'||!files.some(file=>file.path===entryPoint&&/\.exe$/i.test(file.path)))throw Error('Select the actual installed bootstrap executable');
-  return {schema_version:1,type:'unreal-installation',delivery_id:manifest.id,build_id:manifest.build_id,artifact_sha256:manifest.artifact_sha256??null,environment_id:environmentId,user_data_identity:userData,entry_point:entryPoint,requested_install_root:path.resolve(install),...roots,source_files:sourceFiles,files,recorded_at:new Date().toISOString(),note:'Files inspected only; clean baseline, prerequisite actions and actual player behaviour need separate observed evidence'};
+  return {schema_version:1,type:'unreal-installation',delivery_id:manifest.id,build_id:manifest.build_id,artifact_sha256:manifest.artifact_sha256??null,environment_id:environmentId,user_data_identity:userData,entry_point:entryPoint,host_id,requested_install_root:path.resolve(install),...roots,...(artifactRoot?{artifact_physical_root:artifactRoot}:{}),source_files:sourceFiles,files,recorded_at:new Date().toISOString(),note:'Files inspected only; clean baseline, prerequisite actions and actual player behaviour need separate observed evidence'};
 }
 function reportOutput(relative,{install,source,artifact,manifest}){
   const file=path.resolve(relative),parent=path.dirname(file),drive=path.parse(file).root;
@@ -56,7 +70,8 @@ function reportOutput(relative,{install,source,artifact,manifest}){
   for(;;){const stat=fs.lstatSync(current);if(stat.isSymbolicLink()||!stat.isDirectory())throw Error('Use a fresh output in an existing physical report directory');const next=path.dirname(current);if(next===current)break;current=next;}
   const output=path.join(fs.realpathSync.native(parent),path.basename(file));
   try{fs.lstatSync(output);throw Error('Report output already exists');}catch(error){if(error.code!=='ENOENT')throw error;}
-  const roots=[install,source,manifest.candidate_physical_root,...(manifest.format==='directory'?[artifact]:[])].filter(value=>typeof value==='string'&&fs.existsSync(value)&&fs.statSync(value).isDirectory());
+  const localOrigin=!manifest.host_id||manifest.host_id===localHostId();
+  const roots=[install,source,...(localOrigin?[manifest.candidate_physical_root,manifest.delivery_physical_root]:[]),...(manifest.format==='directory'?[artifact]:[])].filter(value=>typeof value==='string'&&fs.existsSync(value)&&fs.statSync(value).isDirectory());
   if(roots.some(root=>overlap(output,fs.realpathSync.native(root))))throw Error('Keep report output outside the inspected candidate, delivery and installed payloads');
   return output;
 }

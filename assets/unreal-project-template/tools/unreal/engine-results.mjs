@@ -4,6 +4,15 @@ import {boundedPath, fileHash} from './project-facts.mjs';
 import {need, list, text} from './contract.mjs';
 import {assertWin64} from './pe-payload.mjs';
 
+export function matchesSnapshotTool(snapshot,action,tool) {
+  if(!snapshot.inputs_complete)return true;
+  if(!tool||!Array.isArray(tool.prefix))return false;
+  const label='@tool/'+action+'/';
+  const inputs=new Map(snapshot.files.filter(file=>file.path.startsWith(label)).map(file=>[file.path,file.sha256]));
+  const hashes=[tool.executable_sha256,...tool.prefix.map(file=>file?.sha256)];
+  return hashes.length===inputs.size&&hashes.every((hash,index)=>typeof hash==='string'&&hash===inputs.get(label+index));
+}
+
 // Epic Automation JSON, not NUnit/XML or a successful process exit alone.
 export function automationResults(report, expected) {
   list(expected,'Required Automation tests');list(report?.tests,'Actual Automation tests');

@@ -6,6 +6,7 @@ import {stages, kinds, runtimeKinds, need, text, list, unique, timestamp, valida
 import {validateSignedCandidate} from './signing.mjs';
 import {deliveryFacts} from './delivery.mjs';
 import {domainErrors,coverageInputs,ownershipRequirements} from './release-checks.mjs';
+import {matchesSnapshotTool} from './engine-results.mjs';
 import {ownerAlive} from './process-owner.mjs';
 
 // These are independent Unreal records and commands. No Unity module, project,
@@ -83,9 +84,23 @@ function taskStamp(root,task){
  }).sort((a,b)=>a.label<b.label?-1:a.label>b.label?1:0);
  return digest({definition,inputs});
 }
+function requireManagedToolEvidence(root,state,value,planned){
+  if(value.producer==='signed-copy'){
+    const parent=receipt(root,state,value.report.details.parent_build_id);
+    requireManagedToolEvidence(root,state,parent);
+    return;
+  }
+  if(value.producer!=='managed-run'||!['build','compile','automation'].includes(value.kind))return;
+  const snapshot=readJson(root,(planned??observationPlan(root,value)).source.path);
+  if(!snapshot.inputs_complete)return;
+  const action=value.kind==='build'?'package':value.kind;
+  const command=value.retained_artifacts.find(entry=>entry.original_path==='production/runs/'+value.run_id+'/command.json');
+  need(command&&matchesSnapshotTool(snapshot,action,readJson(root,command.path).tool),'Retained managed '+action+' tool differs from its full-input snapshot; rerun with the selected tools');
+}
 function verificationFresh(root,state,value){
  try{
   const planned=observationPlan(root,value);
+  requireManagedToolEvidence(root,state,value,planned);
   if(state.revalidation_revision!==undefined&&(!Number.isInteger(planned.created_revision)||planned.created_revision<=state.revalidation_revision))return false;
   for(const input of planned.verification_inputs||[])verifyArtifacts(root,[input.original]);
   if(planned.context.task_id!==undefined){const task=state.tasks.find(task=>task.id===planned.context.task_id);if(!task||planned.task_hash!==taskStamp(root,task))return false;}
@@ -95,7 +110,7 @@ function verificationFresh(root,state,value){
 function taskEvidenceFresh(root,state,value,stamp){
  try{return observationPlan(root,value).task_hash===stamp&&verificationFresh(root,state,value);}catch{return false;}
 }
-export function planObservation(root,spec,{engineRoot}={}) {
+export function planObservation(root,spec,{engineRoot,validateSource}={}) {
   need(spec&&kinds.includes(spec.kind),'Choose a supported observation kind');list(spec.checks,'Planned checks');unique(spec.checks,'Planned checks');spec.checks.forEach(value=>text(value,'Planned check'));
   text(spec.environment,'Planned environment');text(spec.actor,'Responsible observer');
   need(!spec.checks.some(check=>['source-stability','requirements-stability','hardware-identity','candidate-stability','evidence-contract','verification-input-stability','task-stability','recovery-stability'].includes(check)),'System verification check IDs are reserved');
@@ -107,6 +122,7 @@ export function planObservation(root,spec,{engineRoot}={}) {
       need(task.verification.kind===spec.kind&&task.verification.checks.some(check=>spec.checks.includes(check)),'Observation kind/checks do not match the selected task');task_hash=taskStamp(root,task);
     }
     const snapshot=captureSource(root,{engineRoot});
+    validateSource?.(snapshot);
     if(snapshot.engine)need(snapshot.engine.version===state.plan.engine_version,'Selected engine version differs from approved Unreal plan');
     if(!['vision','design','rights'].includes(spec.kind))need(snapshot.engine,'Supply the selected engine root before engine/game/build observations');
     if(runtimeKinds.has(spec.kind)){const candidate=currentCandidate(root,state);need(candidate.source_hash===snapshot.source_hash,'Use a current packaged candidate for player observations');need(!spec.build_id||spec.build_id===candidate.id,'Observe the actual selected candidate');}
@@ -230,6 +246,7 @@ export function selectCandidate(root,receiptId) {
     const value=receipt(root,state,receiptId);
     need(value.kind==='build'&&value.result==='passed'&&['managed-run','signed-copy'].includes(value.producer)&&!state.retired[receiptId],'Select an actual successful managed Unreal package');
     if(value.producer==='signed-copy')validateSignedCandidate(root,state,value);
+    requireManagedToolEvidence(root,state,value);
     need(value.definition_hash===definitionHash(state.plan,'build'),'Build requirements are stale');
     const target=value.report.details?.target;need(target&&target.platform==='Win64'&&target.type==='Game','Select a Win64 Game package');
     if(state.candidate===receiptId)return {ok:true,unchanged:true};
@@ -241,6 +258,7 @@ export function selectCandidate(root,receiptId) {
 export function currentCandidate(root,state,{shipping=false}={}) {
   need(state.candidate,'A verified packaged candidate is missing');const value=receipt(root,state,state.candidate);
   need(value.kind==='build'&&value.result==='passed'&&['managed-run','signed-copy'].includes(value.producer)&&!state.retired[value.id],'Candidate build is not valid');
+  requireManagedToolEvidence(root,state,value);
   need(value.definition_hash===definitionHash(state.plan,'build'),'Candidate requirements changed');
   const target=value.report.details?.target;need(target?.platform==='Win64'&&target.type==='Game','Candidate must be a Win64 Game');
   if(shipping)need(target.configuration==='Shipping','Final delivery requires actual Shipping configuration');
